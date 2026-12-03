@@ -11,9 +11,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      LOG_DIR: ${{ github.workspace }}/ci-logs
       HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
 
     steps:
+      # ---------- 0. LOG সিস্টেম চালু ----------
+      - name: Init logging
+        run: |
+          mkdir -p "$LOG_DIR"
+          {
+            echo "=== ENVIRONMENT ==="
+            date -u
+            uname -a
+            echo "ANDROID_HOME=$ANDROID_HOME"
+            echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+            df -h / | tail -1
+            free -h | head -2
+          } | tee "$LOG_DIR/00-env.log"
+
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -23,80 +38,111 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      # ---------- 1. Android SDK (নিজস্ব script, কঠিন fallback সহ) ----------
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          set +e
+          exec > >(tee -a "$LOG_DIR/01-android-sdk.log") 2>&1
 
-      # gradle-wrapper.jar zip এ নেই, তাই সরাসরি Gradle 9.3.1 ব্যবহার হচ্ছে
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "SDK path: $SDK"
+          ls -la "$SDK" 2>&1 | head -20
+          sudo mkdir -p "$SDK"
+          sudo chown -R "$USER" "$SDK" 2>&1 | tail -2
+
+          SDKM=$(command -v sdkmanager)
+          [ -z "$SDKM" ] && SDKM=$(find "$SDK/cmdline-tools" -name sdkmanager 2>/dev/null | head -1)
+
+          if [ -z "$SDKM" ]; then
+            echo ">> sdkmanager পাওয়া যায়নি, cmdline-tools ডাউনলোড হচ্ছে"
+            curl -fsSL -o /tmp/cmdline.zip \
+              https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+            unzip -q -o /tmp/cmdline.zip -d /tmp/cmdline
+            mkdir -p "$SDK/cmdline-tools/latest"
+            cp -r /tmp/cmdline/cmdline-tools/* "$SDK/cmdline-tools/latest/"
+            SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          echo "sdkmanager: $SDKM"
+          "$SDKM" --version
+
+          yes | "$SDKM" --sdk_root="$SDK" --licenses > /dev/null 2>&1
+          "$SDKM" --sdk_root="$SDK" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          RC=$?
+          "$SDKM" --sdk_root="$SDK" "platforms;android-36.1" || echo "WARN: android-36.1 install হয়নি (Gradle নিজে আনবে)"
+
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "installed:"; "$SDKM" --sdk_root="$SDK" --list_installed 2>&1 | head -30
+          exit $RC
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 9.3.1
 
-      # ---------- AUTO FIX (build এর আগে) ----------
+      # ---------- 2. Auto-fix ----------
       - name: Find project root and auto-fix common problems
         run: |
-          set -e
+          set +e
+          exec > >(tee -a "$LOG_DIR/02-autofix.log") 2>&1
+
           SETTINGS=$(find . -name settings.gradle.kts -not -path '*/node_modules/*' | head -1)
           if [ -z "$SETTINGS" ]; then
-            echo "::error::settings.gradle.kts পাওয়া যায়নি"; exit 1
+            echo "ERROR: settings.gradle.kts পাওয়া যায়নি। repo structure:"
+            find . -maxdepth 3 -not -path './.git/*' | head -60
+            exit 1
           fi
           ROOT=$(dirname "$SETTINGS")
           echo "PROJECT_ROOT=$ROOT" >> "$GITHUB_ENV"
           cd "$ROOT"
           echo "Project root: $ROOT"
 
-          # 1) debug.keystore না থাকলে তৈরি করো (build.gradle এ এটা লাগে)
           if [ ! -f debug.keystore ]; then
-            keytool -genkeypair -v -keystore debug.keystore \
+            echo ">> debug.keystore তৈরি হচ্ছে"
+            keytool -genkeypair -keystore debug.keystore \
               -storepass android -keypass android \
               -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
 
-          # 2) .env না থাকলে .env.example থেকে বানাও
           if [ ! -f .env ] && [ -f .env.example ]; then
+            echo ">> .env তৈরি হচ্ছে"
             cp .env.example .env
           fi
 
-          # 3) SDK path
           echo "sdk.dir=$ANDROID_HOME" > local.properties
+          [ -f gradlew ] && chmod +x gradlew
+          echo "done"
 
-          # 4) gradlew executable করো
-          [ -f gradlew ] && chmod +x gradlew || true
-
-          # 5) SDK license + platform আগে থেকে install
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
-          sdkmanager "platforms;android-36.1" > /dev/null 2>&1 || true
-
-      # ---------- BUILD (fail করলে নিজে fix করে আবার চেষ্টা) ----------
+      # ---------- 3. Build (retry সহ) ----------
       - name: Build debug APK (with auto-retry and fallback)
         working-directory: ${{ env.PROJECT_ROOT }}
         run: |
           set +e
-          mkdir -p build-logs
+          G="gradle --console=plain"
 
           echo "===== Attempt 1: normal build ====="
-          gradle :app:assembleDebug --stacktrace 2>&1 | tee build-logs/attempt1.log
-          if [ ${PIPESTATUS[0]} -eq 0 ]; then echo "BUILD_OK=1" >> "$GITHUB_ENV"; exit 0; fi
+          $G :app:assembleDebug --stacktrace > "$LOG_DIR/03-build-attempt1.log" 2>&1
+          RC=$?; tail -n 25 "$LOG_DIR/03-build-attempt1.log"
+          if [ $RC -eq 0 ]; then echo "BUILD_OK=1" >> "$GITHUB_ENV"; exit 0; fi
 
           echo "===== Attempt 2: clean + refresh dependencies + cache বন্ধ ====="
-          gradle clean --no-configuration-cache 2>&1 | tail -5
-          gradle :app:assembleDebug --refresh-dependencies \
-            --no-configuration-cache --no-build-cache --stacktrace 2>&1 | tee build-logs/attempt2.log
-          if [ ${PIPESTATUS[0]} -eq 0 ]; then echo "BUILD_OK=1" >> "$GITHUB_ENV"; exit 0; fi
+          $G clean --no-configuration-cache > /dev/null 2>&1
+          $G :app:assembleDebug --refresh-dependencies \
+            --no-configuration-cache --no-build-cache --stacktrace > "$LOG_DIR/03-build-attempt2.log" 2>&1
+          RC=$?; tail -n 25 "$LOG_DIR/03-build-attempt2.log"
+          if [ $RC -eq 0 ]; then echo "BUILD_OK=1" >> "$GITHUB_ENV"; exit 0; fi
 
           echo "===== Attempt 3: lint/test বাদ + no-daemon ====="
-          gradle :app:assembleDebug -x lint -x test -x lintDebug \
+          $G :app:assembleDebug -x lint -x test -x lintDebug \
             --no-daemon --no-configuration-cache --no-build-cache \
-            --stacktrace 2>&1 | tee build-logs/attempt3.log
-          if [ ${PIPESTATUS[0]} -eq 0 ]; then echo "BUILD_OK=1" >> "$GITHUB_ENV"; exit 0; fi
+            --stacktrace > "$LOG_DIR/03-build-attempt3.log" 2>&1
+          RC=$?; tail -n 40 "$LOG_DIR/03-build-attempt3.log"
+          if [ $RC -eq 0 ]; then echo "BUILD_OK=1" >> "$GITHUB_ENV"; exit 0; fi
 
-          echo "::error::তিনবার চেষ্টা করেও build হয়নি। build-logs artifact দেখো।"
-          grep -E "^e: |error:|FAILED|What went wrong" -A3 build-logs/attempt3.log | head -60
+          echo "::error::তিনবার চেষ্টা করেও build হয়নি। নিচে Summary দেখো।"
           exit 1
 
-      # ---------- Optional: signed release (শুধু secrets দিলে চলবে) ----------
       - name: Build signed release APK
         if: ${{ env.BUILD_OK == '1' && env.HAS_KEYSTORE == 'true' }}
         working-directory: ${{ env.PROJECT_ROOT }}
@@ -106,21 +152,52 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$KEYSTORE_PATH"
-          gradle :app:assembleRelease --no-configuration-cache --stacktrace
+          gradle --console=plain :app:assembleRelease --no-configuration-cache --stacktrace \
+            2>&1 | tee "$LOG_DIR/04-release.log"
 
       - name: Upload APK
         if: ${{ always() && env.BUILD_OK == '1' }}
         uses: actions/upload-artifact@v4
         with:
           name: Focus-APK
-          path: |
-            ${{ env.PROJECT_ROOT }}/app/build/outputs/apk/**/*.apk
+          path: ${{ env.PROJECT_ROOT }}/app/build/outputs/apk/**/*.apk
           if-no-files-found: warn
 
-      - name: Upload build logs
+      # ---------- 4. LOG REPORT (সবসময় চলবে, fail হলেও) ----------
+      - name: Create log report
+        if: always()
+        run: |
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p "$LOG_DIR"
+          REPORT="$LOG_DIR/REPORT.md"
+          {
+            echo "# CI LOG REPORT (এই পুরো লেখাটা Claude কে পাঠাও)"
+            echo
+            echo "## Job status: ${{ job.status }}"
+            echo "Project root: ${PROJECT_ROOT:-unknown}"
+            echo
+            echo "## Error lines"
+            echo '```'
+            grep -hE "^e: |error:|What went wrong|FAILURE:|Could not |Execution failed|FAILED|Exception|not found|License|SDK location" \
+              "$LOG_DIR"/*.log 2>/dev/null | awk '!seen[$0]++' | head -n 60
+            echo '```'
+            echo
+            echo "## Last lines of each log"
+            for f in "$LOG_DIR"/*.log; do
+              [ -f "$f" ] || continue
+              echo "### $(basename "$f")"
+              echo '```'
+              tail -n 30 "$f"
+              echo '```'
+            done
+          } > "$REPORT"
+          cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+          cat "$LOG_DIR"/*.log > "$LOG_DIR/ALL-LOGS.txt" 2>/dev/null || true
+
+      - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-logs
-          path: ${{ env.PROJECT_ROOT }}/build-logs/
+          name: ci-logs
+          path: ${{ github.workspace }}/ci-logs/
           if-no-files-found: ignore

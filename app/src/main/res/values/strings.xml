@@ -1,0 +1,150 @@
+<resources>
+    <string name="app_name">Focus</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_home">Home</string>
+    <string name="nav_report">Report</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Greetings & Home -->
+    <string name="greeting_morning">Good Morning! 👋</string>
+    <string name="greeting_afternoon">Good Afternoon! 👋</string>
+    <string name="greeting_evening">Good Evening! 👋</string>
+    <string name="greeting_night">Good Night! 👋</string>
+    <string name="home_subtitle">Let\'s stay focused today.</string>
+    <string name="todays_focus">Today\'s Focus</string>
+    <string name="of_goal_format">of %1$s goal</string>
+    <string name="start_focus">Start Focus</string>
+    <string name="distraction_today">Distraction\nToday</string>
+    <string name="streak_title">Streak</string>
+    <string name="times_unit">times</string>
+    <string name="days_unit">days</string>
+    <string name="hours_short">h</string>
+    <string name="minutes_short">m</string>
+    <string name="notifications_desc">Notifications</string>
+    <string name="profile_desc">Profile</string>
+    <string name="notifications_empty_msg">You\'re all caught up! Stay focused.</string>
+    <string name="debug_menu_title">V1 Preview Tools</string>
+    <string name="debug_menu_subtitle">Preview overlay screens (Accessibility Service arrives in V2)</string>
+    <string name="debug_open_intercept">Preview Intercept Overlay</string>
+    <string name="debug_open_block">Preview Block Screen</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_brand_tagline">AI Study Discipline</string>
+    <string name="onboarding_title_1">Stay Focused\nStudy Better</string>
+    <string name="onboarding_subtitle_1">Block distractions, build habits\nand make every study session count.</string>
+    <string name="onboarding_title_2">Smart App\nInterception</string>
+    <string name="onboarding_subtitle_2">Pause before opening distracting apps\nand reflect on your study goal.</string>
+    <string name="onboarding_title_3">Track Progress\nBuild Streaks</string>
+    <string name="onboarding_subtitle_3">Visualize daily focus vs. wasted time\nwith personalized AI insights.</string>
+    <string name="get_started">Get Started</string>
+
+    <!-- Start Focus Session Sheet -->
+    <string name="start_focus_session">Start Focus Session</string>
+    <string name="subject_label">Subject</string>
+    <string name="duration_label">Duration</string>
+    <string name="add_new_subject">+ Add new subject</string>
+    <string name="new_subject_hint">Enter subject name</string>
+    <string name="add_action">Add</string>
+    <string name="cancel_action">Cancel</string>
+    <string name="custom_duration">Custom</string>
+    <string name="custom_duration_title">Custom Duration (minutes)</string>
+    <string name="minutes_unit">min</string>
+    <string name="start_button">Start</string>
+    <string name="close_desc">Close</string>
+    <string name="subject_physics">Physics</string>
+    <string name="subject_math">Math</string>
+    <string name="subject_chemistry">Chemistry</string>
+    <string name="duration_30m">30m</string>
+    <string name="duration_1h">1h</string>
+    <string name="duration_2h">2h</string>
+
+    <!-- Active Session -->
+    <string name="focusing_on">Focusing on</string>
+    <string name="focus_time">Focus Time</string>
+    <string name="end_button">End</string>
+    <string name="music_toggle_desc">Toggle ambient focus sound</string>
+    <string name="dim_toggle_desc">Toggle screen dim mode</string>
+    <string name="more_options_desc">Session options</string>
+    <string name="music_playing_badge">Ambient Focus Audio On</string>
+    <string name="dim_mode_hint">Screen dimmed — tap anywhere to brighten</string>
+    <string name="simulate_intercept">Simulate Distraction Intercept</string>
+    <string name="simulate_block">Simulate App Block</string>
+
+    <!-- Intercept Overlay -->
+    <string name="youre_studying">You\'re studying:</string>
+    <string name="what_do_you_want_to_watch">What do you want to watch?</string>
+    <string name="intercept_input_hint">Tell me… (e.g. \"Physics lecture\")</string>
+    <string name="for_study">For study</string>
+    <string name="go_back">Go back</string>
+    <string name="think_10s">Think 10s</string>
+    <string name="think_breathing_title">Take a deep breath…</string>
+    <string name="think_seconds_left">%1$d s</string>
+    <string name="think_complete_msg">Still need this app, or ready to study?</string>
+    <string name="return_to_study">Return to study</string>
+    <string name="ai_study_approved">Verified as study-related! Stay on track.</string>
+    <string name="ai_study_blocked">Looks like a distraction during focus mode.</string>
+
+    <!-- Block Screen -->
+    <string name="thats_enough">That\'s enough.</string>
+    <string name="block_subtitle">This app is blocked for now to\nkeep you focused on your goal.</string>
+    <string name="block_quote_1">“Distraction feels good now,\nbut focus builds a better future.”</string>
+    <string name="block_quote_2">“Starve your distractions,\nfeed your focus.”</string>
+    <string name="block_quote_3">“Small disciplined hours today\ncreate big results tomorrow.”</string>
+    <string name="back_to_study">Back to study</string>
+
+    <!-- Session Summary -->
+    <string name="session_summary">Session Summary</string>
+    <string name="session_summary_subtitle">Great job! You stayed focused. 🎉</string>
+    <string name="distraction_label">Distraction</string>
+    <string name="ai_advice">AI Advice</string>
+    <string name="done_button">Done</string>
+    <string name="ai_advice_great">Great focus on %1$s! 🎯\nYou were distracted only %2$d times. Next time, try keeping your phone away or enable Strict Mode.</string>
+    <string name="ai_advice_perfect">Outstanding discipline on %1$s! ✨\nZero distractions recorded. Keep building this deep-work momentum!</string>
+    <string name="ai_advice_strict">Solid effort on %1$s! 💡\nYou had %2$d distractions. Enabling Strict Mode in Settings can block tempting apps automatically.</string>
+
+    <!-- Report -->
+    <string name="your_focus_report">Your Focus Report</string>
+    <string name="focus_vs_wasted">Focus vs. Wasted Time</string>
+    <string name="this_week">This Week</string>
+    <string name="last_week">Last Week</string>
+    <string name="legend_focus">Focus</string>
+    <string name="legend_wasted">Wasted</string>
+    <string name="ai_insights">AI Insights</string>
+    <string name="day_sun">Sun</string>
+    <string name="day_mon">Mon</string>
+    <string name="day_tue">Tue</string>
+    <string name="day_wed">Wed</string>
+    <string name="day_thu">Thu</string>
+    <string name="day_fri">Fri</string>
+    <string name="day_sat">Sat</string>
+    <string name="insight_1">Your focus time is 42% higher than last week. Great progress!</string>
+    <string name="insight_2">You were distracted 27 times this week. Try blocking YouTube Shorts.</string>
+    <string name="insight_3">Best focus: Thu (3h 20m). Keep this consistency!</string>
+    <string name="insight_last_1">Last week averaged 1h 55m/day. You\'re accelerating steadily!</string>
+    <string name="insight_last_2">Evening sessions had 35% fewer distractions than late-night sessions.</string>
+    <string name="insight_last_3">Strongest streak day was Wednesday with 2h 45m of deep study.</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="language_label">Language</string>
+    <string name="language_english">English (EN)</string>
+    <string name="language_bengali">বাংলা (BN)</string>
+    <string name="monitored_apps_label">Monitored Apps</string>
+    <string name="strict_mode_label">Strict Mode</string>
+    <string name="strict_mode_desc">Block apps completely during focus</string>
+    <string name="ai_source_label">AI Source</string>
+    <string name="ai_source_builtin">Focus AI (Built-in)</string>
+    <string name="ai_source_gemini">Gemini API (V2)</string>
+    <string name="ai_source_claude">Claude API (V2)</string>
+    <string name="theme_label">Theme</string>
+    <string name="theme_auto">Auto</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="select_language_title">Select Language</string>
+    <string name="select_theme_title">Select Theme</string>
+    <string name="select_ai_source_title">Select AI Source</string>
+    <string name="monitored_apps_title">Monitored Apps</string>
+    <string name="monitored_apps_subtitle">Choose apps to intercept during focus sessions</string>
+    <string name="save_action">Save</string>
+</resources>

@@ -1,0 +1,150 @@
+<resources>
+    <string name="app_name">ফোকাস</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_home">হোম</string>
+    <string name="nav_report">রিপোর্ট</string>
+    <string name="nav_settings">সেটিংস</string>
+
+    <!-- Greetings & Home -->
+    <string name="greeting_morning">সুপ্রভাত! 👋</string>
+    <string name="greeting_afternoon">শুভ অপরাহ্ন! 👋</string>
+    <string name="greeting_evening">শুভ সন্ধ্যা! 👋</string>
+    <string name="greeting_night">শুভ রাত্রি! 👋</string>
+    <string name="home_subtitle">চলুন আজ মনোযোগী থাকি।</string>
+    <string name="todays_focus">আজকের ফোকাস</string>
+    <string name="of_goal_format">%1$s লক্ষ্যের মধ্যে</string>
+    <string name="start_focus">ফোকাস শুরু করুন</string>
+    <string name="distraction_today">আজকের\nবিক্ষেপ</string>
+    <string name="streak_title">ধারাবাহিকতা</string>
+    <string name="times_unit">বার</string>
+    <string name="days_unit">দিন</string>
+    <string name="hours_short">ঘ</string>
+    <string name="minutes_short">মি</string>
+    <string name="notifications_desc">বিজ্ঞপ্তি</string>
+    <string name="profile_desc">প্রোফাইল</string>
+    <string name="notifications_empty_msg">কোনো নতুন বিজ্ঞপ্তি নেই! মনোযোগী থাকুন।</string>
+    <string name="debug_menu_title">V1 প্রিভিউ টুলস</string>
+    <string name="debug_menu_subtitle">ওভারলে স্ক্রিন প্রিভিউ করুন (অ্যাক্সেসিবিলিটি সার্ভিস V2-তে আসবে)</string>
+    <string name="debug_open_intercept">ইন্টারসেপ্ট স্ক্রিন দেখুন</string>
+    <string name="debug_open_block">ব্লক স্ক্রিন দেখুন</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_brand_tagline">এআই স্টাডি ডিসিপ্লিন</string>
+    <string name="onboarding_title_1">মনোযোগ ধরে রাখুন\nআরও ভালো পড়ুন</string>
+    <string name="onboarding_subtitle_1">বিক্ষেপ দূরে রাখুন, ভালো অভ্যাস গড়ুন\nএবং প্রতিটি পড়ার সময়কে কাজে লাগান।</string>
+    <string name="onboarding_title_2">স্মার্ট অ্যাপ\nইন্টারসেপশন</string>
+    <string name="onboarding_subtitle_2">বিভ্রান্তিকর অ্যাপ খোলার আগে একটু থামুন\nএবং আপনার পড়ার লক্ষ্য মনে রাখুন।</string>
+    <string name="onboarding_title_3">অগ্রগতি দেখুন\nধারাবাহিকতা গড়ুন</string>
+    <string name="onboarding_subtitle_3">প্রতিদিনের ফোকাস ও নষ্ট হওয়া সময় দেখুন\nএবং এআই পরামর্শ পান।</string>
+    <string name="get_started">শুরু করুন</string>
+
+    <!-- Start Focus Session Sheet -->
+    <string name="start_focus_session">ফোকাস সেশন শুরু করুন</string>
+    <string name="subject_label">বিষয়</string>
+    <string name="duration_label">সময়কাল</string>
+    <string name="add_new_subject">+ নতুন বিষয় যোগ করুন</string>
+    <string name="new_subject_hint">বিষয়ের নাম লিখুন</string>
+    <string name="add_action">যোগ করুন</string>
+    <string name="cancel_action">বাতিল</string>
+    <string name="custom_duration">কাস্টম</string>
+    <string name="custom_duration_title">কাস্টম সময় (মিনিট)</string>
+    <string name="minutes_unit">মিনিট</string>
+    <string name="start_button">শুরু করুন</string>
+    <string name="close_desc">বন্ধ করুন</string>
+    <string name="subject_physics">পদার্থবিজ্ঞান</string>
+    <string name="subject_math">গণিত</string>
+    <string name="subject_chemistry">রসায়ন</string>
+    <string name="duration_30m">৩০ মি.</string>
+    <string name="duration_1h">১ ঘ.</string>
+    <string name="duration_2h">২ ঘ.</string>
+
+    <!-- Active Session -->
+    <string name="focusing_on">ফোকাস করছেন</string>
+    <string name="focus_time">ফোকাস সময়</string>
+    <string name="end_button">শেষ করুন</string>
+    <string name="music_toggle_desc">ফোকাস সাউন্ড চালু/বন্ধ</string>
+    <string name="dim_toggle_desc">স্ক্রিন ডিম মোড চালু/বন্ধ</string>
+    <string name="more_options_desc">সেশন অপশন</string>
+    <string name="music_playing_badge">অ্যাম্বিয়েন্ট ফোকাস অডিও চালু</string>
+    <string name="dim_mode_hint">স্ক্রিন ডিম করা হয়েছে — উজ্জ্বল করতে ট্যাপ করুন</string>
+    <string name="simulate_intercept">বিক্ষেপ ইন্টারসেপ্ট টেস্ট</string>
+    <string name="simulate_block">অ্যাপ ব্লক টেস্ট</string>
+
+    <!-- Intercept Overlay -->
+    <string name="youre_studying">আপনি পড়ছেন:</string>
+    <string name="what_do_you_want_to_watch">আপনি কী দেখতে চান?</string>
+    <string name="intercept_input_hint">বলুন… (যেমন: \"পদার্থবিজ্ঞান লেকচার\")</string>
+    <string name="for_study">পড়াশোনার জন্য</string>
+    <string name="go_back">ফিরে যান</string>
+    <string name="think_10s">১০ সে. ভাবুন</string>
+    <string name="think_breathing_title">একটি গভীর শ্বাস নিন…</string>
+    <string name="think_seconds_left">%1$d সে.</string>
+    <string name="think_complete_msg">এখনো কি অ্যাপটি দরকার, নাকি পড়ায় ফিরবেন?</string>
+    <string name="return_to_study">পড়ায় ফিরে যান</string>
+    <string name="ai_study_approved">পড়াশোনা সংক্রান্ত হিসেবে নিশ্চিত! মনোযোগ ধরে রাখুন।</string>
+    <string name="ai_study_blocked">ফোকাস মোডে এটি বিভ্রান্তিকর মনে হচ্ছে।</string>
+
+    <!-- Block Screen -->
+    <string name="thats_enough">এটুকুই যথেষ্ট।</string>
+    <string name="block_subtitle">আপনার লক্ষ্যে মনোযোগ ধরে রাখতে\nএই অ্যাপটি এখন ব্লক করা হয়েছে।</string>
+    <string name="block_quote_1">“বিক্ষেপ এখন ভালো লাগতে পারে,\nকিন্তু মনোযোগই উজ্জ্বল ভবিষ্যৎ গড়ে।”</string>
+    <string name="block_quote_2">“বিক্ষেপকে দূরে রাখুন,\nমনোযোগকে শক্তিশালী করুন।”</string>
+    <string name="block_quote_3">“আজকের শৃঙ্খলিত সময়ই\nআগামীকালের বড় সাফল্য আনে।”</string>
+    <string name="back_to_study">পড়ায় ফিরে যান</string>
+
+    <!-- Session Summary -->
+    <string name="session_summary">সেশনের সারসংক্ষেপ</string>
+    <string name="session_summary_subtitle">দারুণ কাজ! আপনি মনোযোগ ধরে রেখেছেন। 🎉</string>
+    <string name="distraction_label">বিক্ষেপ</string>
+    <string name="ai_advice">এআই পরামর্শ</string>
+    <string name="done_button">সম্পন্ন</string>
+    <string name="ai_advice_great">%1$s-এ দারুণ মনোযোগ! 🎯\nআপনি মাত্র %2$d বার বিভ্রান্ত হয়েছেন। পরের বার ফোন দূরে রাখুন বা স্ট্রিক্ট মোড চালু করুন।</string>
+    <string name="ai_advice_perfect">%1$s-এ অসাধারণ শৃঙ্খলা! ✨\nকোনো বিক্ষেপ ছিল না। এই ছন্দ ধরে রাখুন!</string>
+    <string name="ai_advice_strict">%1$s-এ ভালো চেষ্টা! 💡\n%2$d বার বিক্ষেপ হয়েছে। সেটিংস থেকে স্ট্রিক্ট মোড চালু করলে বিভ্রান্তি আরও কমবে।</string>
+
+    <!-- Report -->
+    <string name="your_focus_report">আপনার ফোকাস রিপোর্ট</string>
+    <string name="focus_vs_wasted">ফোকাস বনাম নষ্ট সময়</string>
+    <string name="this_week">এই সপ্তাহ</string>
+    <string name="last_week">গত সপ্তাহ</string>
+    <string name="legend_focus">ফোকাস</string>
+    <string name="legend_wasted">নষ্ট</string>
+    <string name="ai_insights">এআই ইনসাইটস</string>
+    <string name="day_sun">রবি</string>
+    <string name="day_mon">সোম</string>
+    <string name="day_tue">মঙ্গল</string>
+    <string name="day_wed">বুধ</string>
+    <string name="day_thu">বৃহঃ</string>
+    <string name="day_fri">শুক্র</string>
+    <string name="day_sat">শনি</string>
+    <string name="insight_1">আপনার ফোকাস সময় গত সপ্তাহের চেয়ে ৪২% বেশি। দারুণ অগ্রগতি!</string>
+    <string name="insight_2">এই সপ্তাহে আপনি ২৭ বার বিভ্রান্ত হয়েছেন। ইউটিউব শর্টস ব্লক করে দেখুন।</string>
+    <string name="insight_3">সেরা ফোকাস: বৃহঃ (৩ ঘ. ২০ মি.)। এই ধারাবাহিকতা বজায় রাখুন!</string>
+    <string name="insight_last_1">গত সপ্তাহে দৈনিক গড় ১ ঘ. ৫৫ মি. ছিল। আপনি ধারাবাহিকভাবে উন্নতি করছেন!</string>
+    <string name="insight_last_2">রাতের তুলনায় সন্ধ্যার সেশনে বিক্ষেপ ৩৫% কম ছিল।</string>
+    <string name="insight_last_3">সবচেয়ে শক্তিশালী দিন ছিল বুধবার (২ ঘ. ৪৫ মি. গভীর পড়া)।</string>
+
+    <!-- Settings -->
+    <string name="settings_title">সেটিংস</string>
+    <string name="language_label">ভাষা</string>
+    <string name="language_english">English (EN)</string>
+    <string name="language_bengali">বাংলা (BN)</string>
+    <string name="monitored_apps_label">পর্যবেক্ষণকৃত অ্যাপ</string>
+    <string name="strict_mode_label">স্ট্রিক্ট মোড</string>
+    <string name="strict_mode_desc">ফোকাস চলাকালীন অ্যাপ সম্পূর্ণ ব্লক করুন</string>
+    <string name="ai_source_label">এআই সোর্স</string>
+    <string name="ai_source_builtin">ফোকাস এআই (বিল্ট-ইন)</string>
+    <string name="ai_source_gemini">জেমিনি এপিআই (V2)</string>
+    <string name="ai_source_claude">ক্লড এপিআই (V2)</string>
+    <string name="theme_label">থিম</string>
+    <string name="theme_auto">অটো</string>
+    <string name="theme_light">লাইট</string>
+    <string name="theme_dark">ডার্ক</string>
+    <string name="select_language_title">ভাষা নির্বাচন করুন</string>
+    <string name="select_theme_title">থিম নির্বাচন করুন</string>
+    <string name="select_ai_source_title">এআই সোর্স নির্বাচন করুন</string>
+    <string name="monitored_apps_title">পর্যবেক্ষণকৃত অ্যাপসমূহ</string>
+    <string name="monitored_apps_subtitle">ফোকাস সেশনে যে অ্যাপগুলো ইন্টারসেপ্ট হবে তা বেছে নিন</string>
+    <string name="save_action">সংরক্ষণ</string>
+</resources>

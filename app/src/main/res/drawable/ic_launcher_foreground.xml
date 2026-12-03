@@ -1,0 +1,30 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Subtle outer glow ring inside safe zone -->
+    <path
+        android:fillColor="#222DE2B5"
+        android:pathData="M34,26 L74,26 C78.42,26 82,29.58 82,34 L82,74 C82,78.42 78.42,82 74,82 L34,82 C29.58,82 26,78.42 26,74 L26,34 C26,29.58 29.58,26 34,26 Z" />
+    <!-- Primary Focus Squircle inside 66dp safe zone (30..78) -->
+    <path
+        android:pathData="M38,30 L70,30 C74.42,30 78,33.58 78,38 L78,70 C78,74.42 74.42,78 70,78 L38,78 C33.58,78 30,74.42 30,70 L30,38 C30,33.58 33.58,30 38,30 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="32"
+                android:startY="30"
+                android:endX="76"
+                android:endY="78"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF59F5CE" />
+                <item android:offset="0.55" android:color="#FF2DE2B5" />
+                <item android:offset="1.0" android:color="#FF0E8E72" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#FF071513"
+        android:pathData="M35.5,72.5 C40.5,58.5 51.5,48.5 67.5,42.5 C61.5,58.5 50.5,67.5 35.5,72.5 Z" />
+</vector>

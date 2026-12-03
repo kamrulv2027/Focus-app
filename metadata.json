@@ -1,0 +1,6 @@
+{
+  "name": "Focus",
+  "description": "AI Study Discipline app for staying focused, blocking distractions, and tracking study sessions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

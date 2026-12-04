@@ -1,21 +1,30 @@
 package com.example.data.local
 
 import android.content.Context
+import androidx.datastore.core.CorruptionException
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.session.SharedPrefsSessionStorage
 import com.example.ui.theme.ThemeMode
+import com.example.util.CrashReporter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 
 private val Context.focusDataStore: DataStore<Preferences> by preferencesDataStore(
-    name = "focus_user_preferences"
+    name = "focus_user_preferences",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
 )
 
 data class UserPreferencesState(
@@ -34,7 +43,9 @@ data class UserPreferencesState(
 
 val DEFAULT_SUBJECTS = listOf("Physics", "Math", "Chemistry")
 
-class UserPreferencesDataStore(private val context: Context) {
+class UserPreferencesDataStore(context: Context) {
+
+    private val appContext = context.applicationContext
 
     private object Keys {
         val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
@@ -50,64 +61,89 @@ class UserPreferencesDataStore(private val context: Context) {
         val SUBJECTS = stringPreferencesKey("subjects_csv")
     }
 
-    val preferencesFlow: Flow<UserPreferencesState> = context.focusDataStore.data.map { prefs ->
-        val themeStr = prefs[Keys.THEME_MODE] ?: ThemeMode.DARK.name
-        val themeMode = runCatching { ThemeMode.valueOf(themeStr) }.getOrDefault(ThemeMode.DARK)
-        val subjectsCsv = prefs[Keys.SUBJECTS]
-        val subjects = if (subjectsCsv.isNullOrBlank()) {
-            DEFAULT_SUBJECTS
-        } else {
-            subjectsCsv.split("|").filter { it.isNotBlank() }.ifEmpty { DEFAULT_SUBJECTS }
+    val preferencesFlow: Flow<UserPreferencesState> = appContext.focusDataStore.data
+        .catch { exception ->
+            if (exception is IOException || exception is CorruptionException) {
+                CrashReporter.logNonFatal(appContext, "DataStore read failed; using defaults", exception)
+                emit(emptyPreferences())
+            } else {
+                CrashReporter.logNonFatal(appContext, "Unexpected DataStore failure; using defaults", exception)
+                emit(emptyPreferences())
+            }
         }
-        UserPreferencesState(
-            hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: false,
-            hasSeenPermissionOnboarding = prefs[Keys.HAS_SEEN_PERMISSION_ONBOARDING] ?: false,
-            notificationDenialCount = prefs[Keys.NOTIFICATION_DENIAL_COUNT] ?: 0,
-            languageCode = prefs[Keys.LANGUAGE_CODE] ?: "en",
-            themeMode = themeMode,
-            strictMode = prefs[Keys.STRICT_MODE] ?: true,
-            aiSource = prefs[Keys.AI_SOURCE] ?: "builtin",
-            streakDays = prefs[Keys.STREAK_DAYS] ?: 5,
-            dailyGoalMinutes = prefs[Keys.DAILY_GOAL_MINUTES] ?: 240,
-            monitoredPackages = prefs[Keys.MONITORED_PACKAGES]
-                ?: SharedPrefsSessionStorage.DEFAULT_MONITORED_PACKAGES,
-            customSubjects = subjects
-        )
+        .map { prefs ->
+            runCatching {
+                val themeStr = prefs[Keys.THEME_MODE] ?: ThemeMode.DARK.name
+                val themeMode = runCatching { ThemeMode.valueOf(themeStr) }.getOrDefault(ThemeMode.DARK)
+                val subjectsCsv = prefs[Keys.SUBJECTS]
+                val subjects = if (subjectsCsv.isNullOrBlank()) {
+                    DEFAULT_SUBJECTS
+                } else {
+                    subjectsCsv.split("|").filter { it.isNotBlank() }.ifEmpty { DEFAULT_SUBJECTS }
+                }
+                UserPreferencesState(
+                    hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: false,
+                    hasSeenPermissionOnboarding = prefs[Keys.HAS_SEEN_PERMISSION_ONBOARDING] ?: false,
+                    notificationDenialCount = prefs[Keys.NOTIFICATION_DENIAL_COUNT] ?: 0,
+                    languageCode = prefs[Keys.LANGUAGE_CODE] ?: "en",
+                    themeMode = themeMode,
+                    strictMode = prefs[Keys.STRICT_MODE] ?: true,
+                    aiSource = prefs[Keys.AI_SOURCE] ?: "builtin",
+                    streakDays = prefs[Keys.STREAK_DAYS] ?: 5,
+                    dailyGoalMinutes = prefs[Keys.DAILY_GOAL_MINUTES] ?: 240,
+                    monitoredPackages = prefs[Keys.MONITORED_PACKAGES]
+                        ?: SharedPrefsSessionStorage.DEFAULT_MONITORED_PACKAGES,
+                    customSubjects = subjects
+                )
+            }.getOrElse { t ->
+                CrashReporter.logNonFatal(appContext, "DataStore mapping failed; falling back to defaults", t)
+                UserPreferencesState()
+            }
+        }
+
+    private suspend fun safeEdit(transform: suspend (MutablePreferences) -> Unit) {
+        try {
+            appContext.focusDataStore.edit(transform)
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            CrashReporter.logNonFatal(appContext, "DataStore write failed", t)
+        }
     }
 
     suspend fun setOnboardingCompleted(completed: Boolean) {
-        context.focusDataStore.edit { it[Keys.HAS_COMPLETED_ONBOARDING] = completed }
+        safeEdit { it[Keys.HAS_COMPLETED_ONBOARDING] = completed }
     }
 
     suspend fun setPermissionOnboardingSeen(seen: Boolean) {
-        context.focusDataStore.edit { it[Keys.HAS_SEEN_PERMISSION_ONBOARDING] = seen }
+        safeEdit { it[Keys.HAS_SEEN_PERMISSION_ONBOARDING] = seen }
     }
 
     suspend fun incrementNotificationDenialCount() {
-        context.focusDataStore.edit { prefs ->
+        safeEdit { prefs ->
             val current = prefs[Keys.NOTIFICATION_DENIAL_COUNT] ?: 0
             prefs[Keys.NOTIFICATION_DENIAL_COUNT] = current + 1
         }
     }
 
     suspend fun setLanguageCode(code: String) {
-        context.focusDataStore.edit { it[Keys.LANGUAGE_CODE] = code }
+        safeEdit { it[Keys.LANGUAGE_CODE] = code }
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {
-        context.focusDataStore.edit { it[Keys.THEME_MODE] = mode.name }
+        safeEdit { it[Keys.THEME_MODE] = mode.name }
     }
 
     suspend fun setStrictMode(enabled: Boolean) {
-        context.focusDataStore.edit { it[Keys.STRICT_MODE] = enabled }
+        safeEdit { it[Keys.STRICT_MODE] = enabled }
     }
 
     suspend fun setAiSource(source: String) {
-        context.focusDataStore.edit { it[Keys.AI_SOURCE] = source }
+        safeEdit { it[Keys.AI_SOURCE] = source }
     }
 
     suspend fun toggleMonitoredPackage(packageName: String) {
-        context.focusDataStore.edit { prefs ->
+        safeEdit { prefs ->
             val current = prefs[Keys.MONITORED_PACKAGES]?.toMutableSet()
                 ?: SharedPrefsSessionStorage.DEFAULT_MONITORED_PACKAGES.toMutableSet()
             if (current.contains(packageName)) {
@@ -120,7 +156,7 @@ class UserPreferencesDataStore(private val context: Context) {
     }
 
     suspend fun setMonitoredPackages(packages: Set<String>) {
-        context.focusDataStore.edit { prefs ->
+        safeEdit { prefs ->
             prefs[Keys.MONITORED_PACKAGES] = packages
         }
     }
@@ -128,7 +164,7 @@ class UserPreferencesDataStore(private val context: Context) {
     suspend fun addSubject(subject: String) {
         val cleaned = subject.trim()
         if (cleaned.isEmpty()) return
-        context.focusDataStore.edit { prefs ->
+        safeEdit { prefs ->
             val current = (prefs[Keys.SUBJECTS]?.split("|")?.filter { it.isNotBlank() } ?: DEFAULT_SUBJECTS).toMutableList()
             if (current.none { it.equals(cleaned, ignoreCase = true) }) {
                 current.add(cleaned)

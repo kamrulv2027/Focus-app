@@ -2,6 +2,7 @@ package com.example.data.session
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.util.CrashReporter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -82,77 +83,126 @@ class InMemorySessionStorage(
 }
 
 class SharedPrefsSessionStorage(context: Context) : SessionStorage {
-    private val prefs: SharedPreferences = context.applicationContext.getSharedPreferences(
+    private val appContext: Context = context.applicationContext
+    private val prefs: SharedPreferences = appContext.getSharedPreferences(
         "focus_session_prefs",
         Context.MODE_PRIVATE
     )
 
     override fun loadSession(): PersistedSessionState {
-        val rawAllowances = prefs.getString(KEY_ALLOWANCES, "").orEmpty()
-        val allowanceMap = rawAllowances.split("|")
-            .mapNotNull { entry ->
-                val parts = entry.split("=")
-                if (parts.size == 2) {
-                    val pkg = parts[0]
-                    val until = parts[1].toLongOrNull()
-                    if (pkg.isNotBlank() && until != null) pkg to until else null
-                } else null
-            }
-            .toMap()
+        return try {
+            val rawAllowances = prefs.getString(KEY_ALLOWANCES, "").orEmpty()
+            val allowanceMap = rawAllowances.split("|")
+                .mapNotNull { entry ->
+                    val parts = entry.split("=")
+                    if (parts.size == 2) {
+                        val pkg = parts[0]
+                        val until = parts[1].toLongOrNull()
+                        if (pkg.isNotBlank() && until != null) pkg to until else null
+                    } else null
+                }
+                .toMap()
 
-        val pauseStart = prefs.getLong(KEY_PAUSE_START, -1L).takeIf { it >= 0L }
+            val pauseStart = prefs.getLong(KEY_PAUSE_START, -1L).takeIf { it >= 0L }
 
-        return PersistedSessionState(
-            isActive = prefs.getBoolean(KEY_IS_ACTIVE, false),
-            isPaused = prefs.getBoolean(KEY_IS_PAUSED, false),
-            subject = prefs.getString(KEY_SUBJECT, "Physics") ?: "Physics",
-            totalDurationSeconds = prefs.getInt(KEY_TOTAL_SECS, 3600),
-            endTimeMillis = prefs.getLong(KEY_END_TIME, 0L),
-            remainingSecondsWhenPaused = prefs.getInt(KEY_PAUSED_REMAINING, 0),
-            sessionStartMillis = prefs.getLong(KEY_SESSION_START, 0L),
-            pauseStartMillis = pauseStart,
-            totalBreakSeconds = prefs.getInt(KEY_TOTAL_BREAK_SECS, 0),
-            sessionDistractions = prefs.getInt(KEY_DISTRACTIONS, 0),
-            isMusicEnabled = prefs.getBoolean(KEY_MUSIC, false),
-            isDimmed = prefs.getBoolean(KEY_DIMMED, false),
-            allowedPackagesUntil = allowanceMap
-        )
+            PersistedSessionState(
+                isActive = prefs.getBoolean(KEY_IS_ACTIVE, false),
+                isPaused = prefs.getBoolean(KEY_IS_PAUSED, false),
+                subject = prefs.getString(KEY_SUBJECT, "Physics") ?: "Physics",
+                totalDurationSeconds = prefs.getInt(KEY_TOTAL_SECS, 3600),
+                endTimeMillis = prefs.getLong(KEY_END_TIME, 0L),
+                remainingSecondsWhenPaused = prefs.getInt(KEY_PAUSED_REMAINING, 0),
+                sessionStartMillis = prefs.getLong(KEY_SESSION_START, 0L),
+                pauseStartMillis = pauseStart,
+                totalBreakSeconds = prefs.getInt(KEY_TOTAL_BREAK_SECS, 0),
+                sessionDistractions = prefs.getInt(KEY_DISTRACTIONS, 0),
+                isMusicEnabled = prefs.getBoolean(KEY_MUSIC, false),
+                isDimmed = prefs.getBoolean(KEY_DIMMED, false),
+                allowedPackagesUntil = allowanceMap
+            )
+        } catch (t: Throwable) {
+            clearSavedSession()
+            CrashReporter.logNonFatal(appContext, "Corrupted session prefs cleared during restore", t)
+            PersistedSessionState()
+        }
     }
 
     override fun saveSession(state: PersistedSessionState) {
         val allowancesEncoded = state.allowedPackagesUntil.entries
             .joinToString("|") { "${it.key}=${it.value}" }
 
-        prefs.edit()
-            .putBoolean(KEY_IS_ACTIVE, state.isActive)
-            .putBoolean(KEY_IS_PAUSED, state.isPaused)
-            .putString(KEY_SUBJECT, state.subject)
-            .putInt(KEY_TOTAL_SECS, state.totalDurationSeconds)
-            .putLong(KEY_END_TIME, state.endTimeMillis)
-            .putInt(KEY_PAUSED_REMAINING, state.remainingSecondsWhenPaused)
-            .putLong(KEY_SESSION_START, state.sessionStartMillis)
-            .putLong(KEY_PAUSE_START, state.pauseStartMillis ?: -1L)
-            .putInt(KEY_TOTAL_BREAK_SECS, state.totalBreakSeconds)
-            .putInt(KEY_DISTRACTIONS, state.sessionDistractions)
-            .putBoolean(KEY_MUSIC, state.isMusicEnabled)
-            .putBoolean(KEY_DIMMED, state.isDimmed)
-            .putString(KEY_ALLOWANCES, allowancesEncoded)
-            .commit()
+        runCatching {
+            prefs.edit()
+                .putBoolean(KEY_IS_ACTIVE, state.isActive)
+                .putBoolean(KEY_IS_PAUSED, state.isPaused)
+                .putString(KEY_SUBJECT, state.subject)
+                .putInt(KEY_TOTAL_SECS, state.totalDurationSeconds)
+                .putLong(KEY_END_TIME, state.endTimeMillis)
+                .putInt(KEY_PAUSED_REMAINING, state.remainingSecondsWhenPaused)
+                .putLong(KEY_SESSION_START, state.sessionStartMillis)
+                .putLong(KEY_PAUSE_START, state.pauseStartMillis ?: -1L)
+                .putInt(KEY_TOTAL_BREAK_SECS, state.totalBreakSeconds)
+                .putInt(KEY_DISTRACTIONS, state.sessionDistractions)
+                .putBoolean(KEY_MUSIC, state.isMusicEnabled)
+                .putBoolean(KEY_DIMMED, state.isDimmed)
+                .putString(KEY_ALLOWANCES, allowancesEncoded)
+                .commit()
+        }.onFailure { t ->
+            CrashReporter.logNonFatal(appContext, "Failed saving session state", t)
+        }
     }
 
     override fun loadMonitoredPackages(): Set<String> {
-        return prefs.getStringSet(KEY_MONITORED_PACKAGES, DEFAULT_MONITORED_PACKAGES)?.toSet()
-            ?: DEFAULT_MONITORED_PACKAGES
+        return try {
+            prefs.getStringSet(KEY_MONITORED_PACKAGES, DEFAULT_MONITORED_PACKAGES)?.toSet()
+                ?: DEFAULT_MONITORED_PACKAGES
+        } catch (t: Throwable) {
+            runCatching { prefs.edit().remove(KEY_MONITORED_PACKAGES).commit() }
+            CrashReporter.logNonFatal(appContext, "Corrupted monitored_packages cleared", t)
+            DEFAULT_MONITORED_PACKAGES
+        }
     }
 
     override fun saveMonitoredPackages(packages: Set<String>) {
-        prefs.edit().putStringSet(KEY_MONITORED_PACKAGES, packages).apply()
+        runCatching {
+            prefs.edit().putStringSet(KEY_MONITORED_PACKAGES, packages).apply()
+        }
     }
 
-    override fun loadStrictMode(): Boolean = prefs.getBoolean(KEY_STRICT_MODE, true)
+    override fun loadStrictMode(): Boolean {
+        return try {
+            prefs.getBoolean(KEY_STRICT_MODE, true)
+        } catch (t: Throwable) {
+            runCatching { prefs.edit().remove(KEY_STRICT_MODE).commit() }
+            CrashReporter.logNonFatal(appContext, "Corrupted strict_mode cleared", t)
+            true
+        }
+    }
 
     override fun saveStrictMode(enabled: Boolean) {
-        prefs.edit().putBoolean(KEY_STRICT_MODE, enabled).apply()
+        runCatching {
+            prefs.edit().putBoolean(KEY_STRICT_MODE, enabled).apply()
+        }
+    }
+
+    private fun clearSavedSession() {
+        runCatching {
+            prefs.edit()
+                .remove(KEY_IS_ACTIVE)
+                .remove(KEY_IS_PAUSED)
+                .remove(KEY_SUBJECT)
+                .remove(KEY_TOTAL_SECS)
+                .remove(KEY_END_TIME)
+                .remove(KEY_PAUSED_REMAINING)
+                .remove(KEY_SESSION_START)
+                .remove(KEY_PAUSE_START)
+                .remove(KEY_TOTAL_BREAK_SECS)
+                .remove(KEY_DISTRACTIONS)
+                .remove(KEY_MUSIC)
+                .remove(KEY_DIMMED)
+                .remove(KEY_ALLOWANCES)
+                .commit()
+        }
     }
 
     companion object {
@@ -185,7 +235,7 @@ class SessionManager(
     private val storage: SessionStorage,
     private val timeProvider: () -> Long = { System.currentTimeMillis() }
 ) {
-    private val _state = MutableStateFlow(storage.loadSession())
+    private val _state = MutableStateFlow(safeLoadSession())
     val state: StateFlow<PersistedSessionState> = _state.asStateFlow()
 
     private val _lastCompletedSession = MutableStateFlow<CompletedSessionResult?>(null)
@@ -193,6 +243,23 @@ class SessionManager(
 
     private val _permissionLostWarning = MutableStateFlow(false)
     val permissionLostWarning: StateFlow<Boolean> = _permissionLostWarning.asStateFlow()
+
+    @Synchronized
+    fun restore(): PersistedSessionState {
+        val restored = safeLoadSession()
+        _state.value = restored
+        return restored
+    }
+
+    private fun safeLoadSession(): PersistedSessionState {
+        return try {
+            storage.loadSession()
+        } catch (_: Throwable) {
+            val fallback = PersistedSessionState()
+            runCatching { storage.saveSession(fallback) }
+            fallback
+        }
+    }
 
     @Synchronized
     fun startSession(subject: String, durationMinutes: Int): PersistedSessionState {
@@ -407,6 +474,12 @@ class SessionManager(
     companion object {
         @Volatile
         private var INSTANCE: SessionManager? = null
+
+        fun init(context: Context): SessionManager {
+            val instance = getInstance(context)
+            instance.restore()
+            return instance
+        }
 
         fun getInstance(context: Context): SessionManager {
             return INSTANCE ?: synchronized(this) {

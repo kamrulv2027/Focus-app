@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.CrashReportActivity
 import com.example.R
 import com.example.data.local.UserPreferencesState
 import com.example.ui.components.FocusTopBar
@@ -61,6 +64,7 @@ import com.example.ui.theme.FocusOnMint
 import com.example.ui.theme.FocusWarningFlame
 import com.example.ui.theme.LocalFocusGlassColors
 import com.example.ui.theme.ThemeMode
+import com.example.util.CrashReporter
 import com.example.util.PermissionHelper
 
 @Composable
@@ -82,11 +86,13 @@ fun SettingsScreen(
     var showThemeDialog by remember { mutableStateOf(false) }
     var showAiSourceDialog by remember { mutableStateOf(false) }
     var permissionSnapshot by remember { mutableStateOf(PermissionHelper.getStatusSnapshot(context)) }
+    var hasCrashReport by remember { mutableStateOf(CrashReporter.hasCrashReport(context)) }
 
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 permissionSnapshot = PermissionHelper.getStatusSnapshot(context)
+                hasCrashReport = CrashReporter.hasCrashReport(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -240,6 +246,25 @@ fun SettingsScreen(
                         onClick = { showThemeDialog = true },
                         modifier = Modifier.testTag("settings_theme_row")
                     )
+
+                    if (hasCrashReport) {
+                        SettingsDivider()
+
+                        SettingsChevronRow(
+                            icon = Icons.Outlined.BugReport,
+                            title = stringResource(R.string.last_crash_report_label),
+                            valueText = stringResource(R.string.last_crash_report_view),
+                            valueColor = FocusWarningFlame,
+                            onClick = {
+                                val intent = Intent(context, CrashReportActivity::class.java).apply {
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                    putExtra(CrashReportActivity.EXTRA_FROM_CRASH, false)
+                                }
+                                runCatching { context.startActivity(intent) }
+                            },
+                            modifier = Modifier.testTag("settings_last_crash_row")
+                        )
+                    }
                 }
             }
         }

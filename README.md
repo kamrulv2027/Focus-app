@@ -37,8 +37,10 @@ V2 upgrades the initial V1 UI into a working end-to-end app blocker and study se
 /app/src/main/res/drawable/ic_stat_focus.xml                    # Monochrome notification status icon
 /app/src/main/res/drawable/ic_launcher_background.xml           # Adaptive icon dark teal gradient background
 /app/src/main/res/drawable/ic_launcher_foreground.xml           # Adaptive icon Focus foreground vector
+/app/src/main/java/com/example/FocusApp.kt                      # Application subclass installing early crash handler & safe singletons
 /app/src/main/java/com/example/MainActivity.kt                  # Single-activity entry point, edge-to-edge, locale wrapper & permission dialogs
 /app/src/main/java/com/example/GuardActivity.kt                 # Full-screen Intercept/Block overlay activity launched over monitored apps
+/app/src/main/java/com/example/CrashReportActivity.kt           # Isolated ":crash" process viewer (plain Android Views only) with Copy/Share/Close
 /app/src/main/java/com/example/service/FocusSessionService.kt   # Foreground service keeping timer accurate, notification controls & safety net
 /app/src/main/java/com/example/service/FocusAccessibilityService.kt # Foreground-app detection via window state/window change events
 /app/src/main/java/com/example/data/session/SessionManager.kt   # Process-wide session state, timestamp countdown, pause/resume & blocking rules
@@ -74,6 +76,7 @@ V2 upgrades the initial V1 UI into a working end-to-end app blocker and study se
 /app/src/main/java/com/example/util/TimeFormatters.kt           # Time-of-day greeting helper and duration formatters
 /app/src/main/java/com/example/util/PermissionHelper.kt         # System permission checks & settings intents
 /app/src/main/java/com/example/util/LocaleHelper.kt             # Localized Context helper for Activities and Services
+/app/src/main/java/com/example/util/CrashReporter.kt            # Formats, saves, and reads crash/non-fatal logs in filesDir/last_crash.txt
 /app/src/test/java/com/example/SessionManagerTest.kt            # Unit tests for SessionManager timer, pause, allowance, end & process death
 /app/src/test/java/com/example/ExampleUnitTest.kt               # Unit tests for MockAiRepository & TimeFormatters
 ```
@@ -147,6 +150,10 @@ V2 upgrades the initial V1 UI into a working end-to-end app blocker and study se
   - **Added:** `SessionManager` (process-wide persisted timer & pause/allowance rules), `FocusSessionService` (foreground `specialUse` service with Pause/Resume/End actions & safety net), `FocusAccessibilityService` (`canRetrieveWindowContent=false`, Recents/notification detection & cooldown loop guard), `GuardActivity`, `PermissionFlowDialog` (4-step guided flow, `ON_RESUME` auto-advance, Accessibility prominent disclosure, Android 13+ "Allow restricted settings" App Info helper, 2x notification denial Settings redirect, mid-session safety-net dialog), `AppPickerScreen` (all launcher apps with icons, search, selected-first sort, `ON_RESUME` refresh, Select all / Clear all), `PermissionHelper`, `LocaleHelper`, `ic_stat_focus.xml`, `accessibility_service_config.xml`, and `SessionManagerTest`.
   - **Changed:** Updated `ActiveSessionScreen` & `TimerRing` with Pause/Resume ("On break" state + break timer) and End early confirmation (with 5-second hold-to-end when Strict Mode is ON); updated `BlockScreen` with break-mode text; updated `SessionSummaryScreen` to display break time; updated `SettingsScreen` with Permissions row & `AppPickerScreen` navigation; updated `MainActivity` to restore active sessions after process death and gate session start behind required permissions; updated EN/BN `strings.xml`.
   - **Removed:** Hardcoded 6-app monitoring list from `SettingsScreen` (replaced by dynamic `AppPickerScreen` storing package names).
+- **2026-12-03 — Session 3 (In-App Crash Reporter & Defensive Startup Fixes):**
+  - **Added:** `FocusApp` (`android:name=".FocusApp"` in `AndroidManifest.xml`), `CrashReporter` (`filesDir/last_crash.txt` writer/reader), `CrashReportActivity` (`android:process=":crash"`, `android:exported="false"`, plain Android Views only with Copy/Share/Close in EN & BN), `Settings > Last crash report` row (visible only when `last_crash.txt` exists), and `SessionManager.restore()` unit test.
+  - **Changed:** Installed `Thread.setDefaultUncaughtExceptionHandler` on the first line of `FocusApp.onCreate`; wrapped `SessionManager.init`, repository setup, and preference collectors in `try/catch`; replaced direct singleton access in `FocusViewModel` with safe `application as? FocusApp` fallback; hardened `SessionManager.restore()`, `UserPreferencesDataStore` (`ReplaceFileCorruptionHandler` + `.catch`), `FocusDatabase` (`fallbackToDestructiveMigration`), `FocusSessionService` (`startForegroundCompat` before `stopSelf` for API 36), `PermissionFlowDialog` intent launches, and `MainActivity` initial Home permission prompt + exception logging.
+  - **Removed:** None.
 
 ---
 
@@ -185,7 +192,20 @@ V2 upgrades the initial V1 UI into a working end-to-end app blocker and study se
 
 ---
 
-## 11. How to Continue (For Another AI or Developer)
+## 11. Debugging
+- **How a crash report is produced:**
+  1. On the very first line of `FocusApp.onCreate()` (before `super.onCreate()` or any dependency initialization), Focus installs a global `Thread.setDefaultUncaughtExceptionHandler`.
+  2. When an uncaught exception occurs anywhere in the main process, `CrashReporter.writeFatalCrash(...)` captures the timestamp, app version/code, Android release & API level, device manufacturer/model, thread name, and full exception stack trace.
+  3. Non-fatal startup failures (such as corrupted SharedPreferences cleared by `SessionManager.restore()`, DataStore `IOException`/corruption fallbacks, Room seeding errors, or an exception skipping the initial Home permission dialog) are also recorded via `CrashReporter.logNonFatal(...)` instead of crashing the app.
+  4. Immediately after writing the report on a fatal crash, `FocusApp` launches `CrashReportActivity` in a separate isolated `:crash` process (`android:process=":crash"`, `android:exported="false"`) and terminates the crashed main process.
+  5. `CrashReportActivity` uses **only plain Android Views** (no Compose, ViewModel, Room, DataStore, or `Application` cast) so it can always render the scrollable monospace trace along with **Copy**, **Share**, and **Close** actions even if Compose or startup singletons failed.
+- **Where crash reports are stored:**
+  - Persisted on internal app storage at `context.filesDir/last_crash.txt` (for example `/data/user/0/com.aistudio.focus.kmpqzx/files/last_crash.txt`).
+  - Whenever `filesDir/last_crash.txt` exists, **Settings > Last crash report** automatically appears so you can inspect, copy, or share the latest report later.
+
+---
+
+## 12. How to Continue (For Another AI or Developer)
 1. **Always read this `README.md` completely first.**
 2. Keep all user-facing strings in both `res/values/strings.xml` and `res/values-bn/strings.xml`.
 3. To swap in a real LLM backend, implement `com.example.data.mock.AiRepository` without changing UI screens.

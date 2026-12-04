@@ -62,11 +62,14 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import android.content.Context
+import android.content.Intent
 import com.example.R
 import com.example.ui.theme.FocusDanger
 import com.example.ui.theme.FocusMint
 import com.example.ui.theme.FocusWarningFlame
 import com.example.ui.theme.LocalFocusGlassColors
+import com.example.util.CrashReporter
 import com.example.util.PermissionHelper
 import com.example.util.PermissionStatusSnapshot
 
@@ -188,7 +191,7 @@ fun PermissionFlowDialog(
                         FocusPrimaryButton(
                             text = stringResource(R.string.perm_grant_button),
                             onClick = {
-                                context.startActivity(PermissionHelper.overlaySettingsIntent(context))
+                                launchIntentSafely(context, PermissionHelper.overlaySettingsIntent(context))
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -234,7 +237,8 @@ fun PermissionFlowDialog(
                                         Spacer(modifier = Modifier.height(6.dp))
                                         TextButton(
                                             onClick = {
-                                                context.startActivity(
+                                                launchIntentSafely(
+                                                    context,
                                                     PermissionHelper.appDetailsSettingsIntent(context)
                                                 )
                                             },
@@ -284,7 +288,8 @@ fun PermissionFlowDialog(
                                 FocusPrimaryButton(
                                     text = stringResource(R.string.perm_open_settings_button),
                                     onClick = {
-                                        context.startActivity(
+                                        launchIntentSafely(
+                                            context,
                                             PermissionHelper.notificationSettingsIntent(context)
                                         )
                                     },
@@ -323,7 +328,7 @@ fun PermissionFlowDialog(
                         FocusPrimaryButton(
                             text = stringResource(R.string.perm_grant_button),
                             onClick = {
-                                context.startActivity(PermissionHelper.batteryOptimizationIntent(context))
+                                launchIntentSafely(context, PermissionHelper.batteryOptimizationIntent(context))
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -392,7 +397,7 @@ fun PermissionFlowDialog(
                 TextButton(
                     onClick = {
                         showAccessibilityDisclosure = false
-                        context.startActivity(PermissionHelper.accessibilitySettingsIntent())
+                        launchIntentSafely(context, PermissionHelper.accessibilitySettingsIntent())
                     },
                     modifier = Modifier.testTag("accessibility_disclosure_agree_button")
                 ) {
@@ -591,5 +596,16 @@ private fun firstMissingStep(snapshot: PermissionStatusSnapshot): Int {
         !snapshot.notificationsGranted -> 2
         !snapshot.batteryOptimizationIgnored -> 3
         else -> -1
+    }
+}
+
+private fun launchIntentSafely(context: Context, intent: Intent) {
+    try {
+        context.startActivity(intent)
+    } catch (t: Throwable) {
+        CrashReporter.logNonFatal(context, "Failed opening permission settings intent: ${intent.action}", t)
+        runCatching {
+            context.startActivity(PermissionHelper.appDetailsSettingsIntent(context))
+        }
     }
 }

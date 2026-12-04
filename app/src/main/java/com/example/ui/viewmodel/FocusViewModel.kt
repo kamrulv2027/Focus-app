@@ -3,6 +3,7 @@ package com.example.ui.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.FocusApp
 import com.example.data.local.FocusDatabase
 import com.example.data.local.FocusSessionEntity
 import com.example.data.local.UserPreferencesDataStore
@@ -16,6 +17,8 @@ import com.example.data.session.CompletedSessionResult
 import com.example.data.session.SessionManager
 import com.example.service.FocusSessionService
 import com.example.ui.theme.ThemeMode
+import com.example.util.CrashReporter
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -69,14 +72,47 @@ data class SessionSummaryUiState(
 class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContext = application.applicationContext
-    private val database = FocusDatabase.getInstance(application)
-    private val preferencesDataStore = UserPreferencesDataStore(application)
-    private val repository = FocusRepository(
-        sessionDao = database.focusSessionDao(),
-        preferencesDataStore = preferencesDataStore,
-        aiRepository = MockAiRepository()
-    )
-    val sessionManager: SessionManager = SessionManager.getInstance(application)
+    private val focusApp: FocusApp? = application as? FocusApp
+
+    private val preferencesDataStore: UserPreferencesDataStore = resolvePreferencesDataStore()
+    private val repository: FocusRepository = resolveRepository()
+    val sessionManager: SessionManager = resolveSessionManager()
+
+    private fun resolvePreferencesDataStore(): UserPreferencesDataStore {
+        return try {
+            focusApp?.getOrCreatePreferencesDataStore() ?: UserPreferencesDataStore(appContext)
+        } catch (t: Throwable) {
+            CrashReporter.logNonFatal(appContext, "FocusApp DataStore fallback triggered", t)
+            UserPreferencesDataStore(appContext)
+        }
+    }
+
+    private fun resolveRepository(): FocusRepository {
+        return try {
+            focusApp?.getOrCreateRepository() ?: createFallbackRepository()
+        } catch (t: Throwable) {
+            CrashReporter.logNonFatal(appContext, "FocusApp repository fallback triggered", t)
+            createFallbackRepository()
+        }
+    }
+
+    private fun createFallbackRepository(): FocusRepository {
+        val database = FocusDatabase.getInstance(appContext)
+        return FocusRepository(
+            sessionDao = database.focusSessionDao(),
+            preferencesDataStore = preferencesDataStore,
+            aiRepository = MockAiRepository()
+        )
+    }
+
+    private fun resolveSessionManager(): SessionManager {
+        return try {
+            focusApp?.getOrCreateSessionManager() ?: SessionManager.init(appContext)
+        } catch (t: Throwable) {
+            CrashReporter.logNonFatal(appContext, "FocusApp SessionManager fallback triggered", t)
+            SessionManager.init(appContext)
+        }
+    }
 
     val preferences: StateFlow<UserPreferencesState?> = repository.preferences
         .stateIn(
@@ -148,31 +184,53 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         viewModelScope.launch {
-            repository.todaySessions.first()
+            try {
+                repository.todaySessions.first()
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                CrashReporter.logNonFatal(appContext, "Initial Room todaySessions load failed", t)
+            }
         }
 
         // Sync DataStore monitored packages & strict mode into SessionManager for background AccessibilityService
         viewModelScope.launch {
-            repository.preferences.collect { prefs ->
-                sessionManager.syncMonitoredPackages(prefs.monitoredPackages)
-                sessionManager.syncStrictMode(prefs.strictMode)
+            try {
+                repository.preferences.collect { prefs ->
+                    sessionManager.syncMonitoredPackages(prefs.monitoredPackages)
+                    sessionManager.syncStrictMode(prefs.strictMode)
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                CrashReporter.logNonFatal(appContext, "ViewModel preferences sync failed", t)
             }
         }
 
         // Keep foreground service alive if app restarted during active session
-        if (sessionManager.state.value.isActive) {
-            FocusSessionService.start(appContext)
+        try {
+            if (sessionManager.state.value.isActive) {
+                FocusSessionService.start(appContext)
+            }
+        } catch (t: Throwable) {
+            CrashReporter.logNonFatal(appContext, "Failed restoring FocusSessionService on startup", t)
         }
 
         // Timestamp-driven UI ticker (screen-off accurate)
         viewModelScope.launch {
             while (true) {
                 _clockTickMillis.value = System.currentTimeMillis()
-                if (sessionManager.state.value.isActive) {
-                    val finished = sessionManager.checkAutoFinish()
-                    if (finished != null) {
-                        handleCompletedSession(finished, saveFromViewModel = false)
+                try {
+                    if (sessionManager.state.value.isActive) {
+                        val finished = sessionManager.checkAutoFinish()
+                        if (finished != null) {
+                            handleCompletedSession(finished, saveFromViewModel = false)
+                        }
                     }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    CrashReporter.logNonFatal(appContext, "Session ticker checkAutoFinish error", t)
                 }
                 delay(500L)
             }

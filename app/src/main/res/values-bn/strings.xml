@@ -225,4 +225,15 @@
     <string name="keep_focusing">পড়া চালিয়ে যান</string>
     <string name="confirm_end">সেশন শেষ করুন</string>
     <string name="blocked_app_title">ব্লক করা হয়েছে: %1$s</string>
+
+    <!-- Crash Report & Debugging -->
+    <string name="last_crash_report_label">সর্বশেষ ক্র্যাশ রিপোর্ট</string>
+    <string name="last_crash_report_view">দেখুন</string>
+    <string name="crash_report_title">ক্র্যাশ রিপোর্ট</string>
+    <string name="crash_report_subtitle">ফোকাস একটি অপ্রত্যাশিত ত্রুটি শনাক্ত করেছে। ডিবাগ করতে এই রিপোর্টটি কপি বা শেয়ার করুন।</string>
+    <string name="crash_report_empty">এখনো কোনো ক্র্যাশ রিপোর্ট সংরক্ষিত নেই।</string>
+    <string name="crash_copy">কপি</string>
+    <string name="crash_share">শেয়ার</string>
+    <string name="crash_close">বন্ধ করুন</string>
+    <string name="crash_copied">ক্র্যাশ রিপোর্ট ক্লিপবোর্ডে কপি হয়েছে</string>
 </resources>

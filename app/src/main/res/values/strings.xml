@@ -225,4 +225,15 @@
     <string name="keep_focusing">Keep Focusing</string>
     <string name="confirm_end">End Session</string>
     <string name="blocked_app_title">Blocked: %1$s</string>
+
+    <!-- Crash Report & Debugging -->
+    <string name="last_crash_report_label">Last crash report</string>
+    <string name="last_crash_report_view">View</string>
+    <string name="crash_report_title">Crash Report</string>
+    <string name="crash_report_subtitle">Focus caught an unexpected error. Share or copy this report to debug it.</string>
+    <string name="crash_report_empty">No crash report recorded yet.</string>
+    <string name="crash_copy">Copy</string>
+    <string name="crash_share">Share</string>
+    <string name="crash_close">Close</string>
+    <string name="crash_copied">Crash report copied to clipboard</string>
 </resources>

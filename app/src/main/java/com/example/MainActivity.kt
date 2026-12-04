@@ -52,6 +52,7 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StartSessionSheet
 import com.example.ui.theme.FocusTheme
 import com.example.ui.viewmodel.FocusViewModel
+import com.example.util.CrashReporter
 import com.example.util.PermissionHelper
 import java.util.Locale
 
@@ -124,6 +125,7 @@ fun FocusAppRoot(
     var pendingSessionSubject by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingSessionMinutes by rememberSaveable { mutableStateOf(60) }
     var dismissedSafetyDialogThisLoss by rememberSaveable { mutableStateOf(false) }
+    var hasCheckedHomePermissions by rememberSaveable { mutableStateOf(false) }
 
     // Restore ActiveSession immediately if app was killed/closed while a session is running
     val startDestination = remember {
@@ -134,16 +136,29 @@ fun FocusAppRoot(
         }
     }
 
-    // Show permission flow dialog after onboarding if not yet seen or required permissions missing
-    LaunchedEffect(preferences.hasCompletedOnboarding, preferences.hasSeenPermissionOnboarding) {
-        if (preferences.hasCompletedOnboarding &&
-            !preferences.hasSeenPermissionOnboarding &&
+    // Show permission dialog automatically on first Home open and if required permissions are missing on launch
+    LaunchedEffect(currentRoute, preferences.hasCompletedOnboarding, preferences.hasSeenPermissionOnboarding) {
+        if (currentRoute == NavRoutes.HOME &&
+            !hasCheckedHomePermissions &&
             !activeSession.isActive
         ) {
-            viewModel.markPermissionOnboardingSeen()
-            if (!PermissionHelper.getStatusSnapshot(context).allGranted) {
-                requirePermissionsBeforeStart = false
-                showPermissionDialog = true
+            hasCheckedHomePermissions = true
+            try {
+                val snapshot = PermissionHelper.getStatusSnapshot(context)
+                val firstPermissionCheck = !preferences.hasSeenPermissionOnboarding
+                if (firstPermissionCheck) {
+                    viewModel.markPermissionOnboardingSeen()
+                }
+                if (!snapshot.allRequiredGranted || (firstPermissionCheck && !snapshot.allGranted)) {
+                    requirePermissionsBeforeStart = false
+                    showPermissionDialog = true
+                }
+            } catch (t: Throwable) {
+                CrashReporter.logNonFatal(
+                    context,
+                    "Skipped initial permission dialog on Home due to exception",
+                    t
+                )
             }
         }
     }
@@ -182,10 +197,19 @@ fun FocusAppRoot(
                             navController.navigate(NavRoutes.HOME) {
                                 popUpTo(NavRoutes.ONBOARDING) { inclusive = true }
                             }
-                            if (!PermissionHelper.getStatusSnapshot(context).allGranted) {
+                            try {
                                 viewModel.markPermissionOnboardingSeen()
-                                requirePermissionsBeforeStart = false
-                                showPermissionDialog = true
+                                hasCheckedHomePermissions = true
+                                if (!PermissionHelper.getStatusSnapshot(context).allGranted) {
+                                    requirePermissionsBeforeStart = false
+                                    showPermissionDialog = true
+                                }
+                            } catch (t: Throwable) {
+                                CrashReporter.logNonFatal(
+                                    context,
+                                    "Skipped permission dialog after onboarding due to exception",
+                                    t
+                                )
                             }
                         }
                     )
@@ -318,7 +342,17 @@ fun FocusAppRoot(
                     onDismiss = { showStartSessionSheet = false },
                     onStartSession = { subject, durationMinutes ->
                         showStartSessionSheet = false
-                        if (PermissionHelper.hasRequiredGuardPermissions(context)) {
+                        val hasRequired = try {
+                            PermissionHelper.hasRequiredGuardPermissions(context)
+                        } catch (t: Throwable) {
+                            CrashReporter.logNonFatal(
+                                context,
+                                "Permission check before session start failed",
+                                t
+                            )
+                            false
+                        }
+                        if (hasRequired) {
                             viewModel.startFocusSession(subject, durationMinutes)
                             navController.navigate(NavRoutes.ACTIVE_SESSION)
                         } else {

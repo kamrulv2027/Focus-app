@@ -5,6 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.util.CrashReporter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -19,18 +20,29 @@ abstract class FocusDatabase : RoomDatabase() {
         private var INSTANCE: FocusDatabase? = null
 
         fun getInstance(context: Context): FocusDatabase {
+            val appContext = context.applicationContext
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
+                    appContext,
                     FocusDatabase::class.java,
                     "focus_v1_db"
                 )
+                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
                     .addCallback(object : Callback() {
                         override fun onCreate(db: SupportSQLiteDatabase) {
                             super.onCreate(db)
                             CoroutineScope(Dispatchers.IO).launch {
-                                INSTANCE?.let { database ->
-                                    seedInitialData(database.focusSessionDao())
+                                try {
+                                    INSTANCE?.let { database ->
+                                        seedInitialData(database.focusSessionDao())
+                                    }
+                                } catch (t: Throwable) {
+                                    CrashReporter.logNonFatal(
+                                        appContext,
+                                        "Room seedInitialData failed",
+                                        t
+                                    )
                                 }
                             }
                         }

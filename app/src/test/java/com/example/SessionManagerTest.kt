@@ -2,7 +2,9 @@ package com.example
 
 import com.example.data.session.BlockDecision
 import com.example.data.session.InMemorySessionStorage
+import com.example.data.session.PersistedSessionState
 import com.example.data.session.SessionManager
+import com.example.data.session.SessionStorage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -167,5 +169,33 @@ class SessionManagerTest {
         assertEquals(1800, manager2.state.value.remainingSecondsAt(now))
         assertEquals(240, manager2.state.value.breakSecondsAt(now))
         assertEquals(BlockDecision.BLOCK_PAUSED, manager2.evaluatePackageBlock(youtubePkg))
+    }
+
+    @Test
+    fun restore_recoversAndClearsCorruptedStorageOnFailure() {
+        var clearedOnFailure = false
+        var failNextLoad = true
+        val flakyStorage = object : SessionStorage {
+            override fun loadSession(): PersistedSessionState {
+                if (failNextLoad) throw ClassCastException("Corrupted preference type")
+                return PersistedSessionState()
+            }
+
+            override fun saveSession(state: PersistedSessionState) {
+                if (!state.isActive) clearedOnFailure = true
+            }
+
+            override fun loadMonitoredPackages(): Set<String> = emptySet()
+            override fun saveMonitoredPackages(packages: Set<String>) {}
+            override fun loadStrictMode(): Boolean = true
+            override fun saveStrictMode(enabled: Boolean) {}
+        }
+
+        val manager = SessionManager(flakyStorage)
+        assertFalse(manager.state.value.isActive)
+        assertTrue(clearedOnFailure)
+
+        val restored = manager.restore()
+        assertFalse(restored.isActive)
     }
 }

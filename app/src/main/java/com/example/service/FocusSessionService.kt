@@ -7,9 +7,11 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
@@ -19,6 +21,7 @@ import com.example.data.local.UserPreferencesDataStore
 import com.example.data.session.CompletedSessionResult
 import com.example.data.session.PersistedSessionState
 import com.example.data.session.SessionManager
+import com.example.util.CrashReporter
 import com.example.util.LocaleHelper
 import com.example.util.PermissionHelper
 import com.example.util.formatTimerMmSs
@@ -48,45 +51,79 @@ class FocusSessionService : Service() {
         createNotificationChannels()
 
         serviceScope.launch {
-            UserPreferencesDataStore(this@FocusSessionService).preferencesFlow.collect { prefs ->
-                cachedLanguageCode = prefs.languageCode
-                sessionManager.syncMonitoredPackages(prefs.monitoredPackages)
-                sessionManager.syncStrictMode(prefs.strictMode)
-                val current = sessionManager.state.value
-                if (current.isActive) {
-                    notificationManager.notify(NOTIFICATION_ID_SESSION, buildSessionNotification(current))
+            try {
+                UserPreferencesDataStore(this@FocusSessionService).preferencesFlow.collect { prefs ->
+                    cachedLanguageCode = prefs.languageCode
+                    sessionManager.syncMonitoredPackages(prefs.monitoredPackages)
+                    sessionManager.syncStrictMode(prefs.strictMode)
+                    val current = sessionManager.state.value
+                    if (current.isActive) {
+                        notificationManager.notify(NOTIFICATION_ID_SESSION, buildSessionNotification(current))
+                    }
                 }
+            } catch (t: Throwable) {
+                CrashReporter.logNonFatal(this@FocusSessionService, "FocusSessionService prefs collector error", t)
             }
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
-            ACTION_TOGGLE_PAUSE -> {
-                val updated = sessionManager.togglePause()
-                if (updated.isActive) {
-                    startForeground(NOTIFICATION_ID_SESSION, buildSessionNotification(updated))
+        return try {
+            when (intent?.action) {
+                ACTION_TOGGLE_PAUSE -> {
+                    val updated = sessionManager.togglePause()
+                    if (updated.isActive) {
+                        startForegroundCompat(buildSessionNotification(updated))
+                    } else {
+                        startForegroundCompat(buildFallbackNotification())
+                        stopSessionService()
+                        return START_NOT_STICKY
+                    }
                 }
-            }
-            ACTION_END_SESSION -> {
-                val result = sessionManager.endSessionEarly()
-                if (result != null) {
-                    persistCompletedSessionAsync(result)
-                }
-                stopSessionService()
-                return START_NOT_STICKY
-            }
-            else -> {
-                val current = sessionManager.state.value
-                if (!current.isActive) {
-                    stopSelf()
+                ACTION_END_SESSION -> {
+                    startForegroundCompat(buildFallbackNotification())
+                    val result = sessionManager.endSessionEarly()
+                    if (result != null) {
+                        persistCompletedSessionAsync(result)
+                    }
+                    stopSessionService()
                     return START_NOT_STICKY
                 }
-                startForeground(NOTIFICATION_ID_SESSION, buildSessionNotification(current))
-                startMonitorLoop()
+                else -> {
+                    val current = sessionManager.state.value
+                    if (!current.isActive) {
+                        startForegroundCompat(buildFallbackNotification())
+                        stopSessionService()
+                        return START_NOT_STICKY
+                    }
+                    startForegroundCompat(buildSessionNotification(current))
+                    startMonitorLoop()
+                }
             }
+            START_STICKY
+        } catch (t: Throwable) {
+            CrashReporter.logNonFatal(this, "FocusSessionService onStartCommand error", t)
+            runCatching { stopSelf() }
+            START_NOT_STICKY
         }
-        return START_STICKY
+    }
+
+    private fun startForegroundCompat(notification: Notification) {
+        val serviceType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            0
+        }
+        ServiceCompat.startForeground(this, NOTIFICATION_ID_SESSION, notification, serviceType)
+    }
+
+    private fun buildFallbackNotification(): Notification {
+        val loc = LocaleHelper.localizedContext(this, cachedLanguageCode)
+        return NotificationCompat.Builder(this, CHANNEL_SESSION_ID)
+            .setSmallIcon(R.drawable.ic_stat_focus)
+            .setContentTitle(loc.getString(R.string.app_name))
+            .setSilent(true)
+            .build()
     }
 
     private fun startMonitorLoop() {
@@ -130,18 +167,22 @@ class FocusSessionService : Service() {
 
     private fun persistCompletedSessionAsync(result: CompletedSessionResult) {
         CoroutineScope(Dispatchers.IO).launch {
-            val todayDayIndex = (Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)
-            FocusDatabase.getInstance(applicationContext).focusSessionDao().insertSession(
-                FocusSessionEntity(
-                    subject = result.subject,
-                    focusMinutes = result.focusedMinutes,
-                    wastedMinutes = result.distractionCount * 2,
-                    distractionCount = result.distractionCount,
-                    dayIndex = todayDayIndex,
-                    weekOffset = 0,
-                    isToday = true
+            try {
+                val todayDayIndex = (Calendar.getInstance().get(Calendar.DAY_OF_WEEK) - 1).coerceIn(0, 6)
+                FocusDatabase.getInstance(applicationContext).focusSessionDao().insertSession(
+                    FocusSessionEntity(
+                        subject = result.subject,
+                        focusMinutes = result.focusedMinutes,
+                        wastedMinutes = result.distractionCount * 2,
+                        distractionCount = result.distractionCount,
+                        dayIndex = todayDayIndex,
+                        weekOffset = 0,
+                        isToday = true
+                    )
                 )
-            )
+            } catch (t: Throwable) {
+                CrashReporter.logNonFatal(applicationContext, "Failed persisting completed session", t)
+            }
         }
     }
 
@@ -315,14 +356,20 @@ class FocusSessionService : Service() {
         private const val REQ_OPEN_COMPLETE = 105
 
         fun start(context: Context) {
-            val intent = Intent(context, FocusSessionService::class.java).apply {
-                action = ACTION_START_OR_RESTORE
+            try {
+                val intent = Intent(context, FocusSessionService::class.java).apply {
+                    action = ACTION_START_OR_RESTORE
+                }
+                ContextCompat.startForegroundService(context, intent)
+            } catch (t: Throwable) {
+                CrashReporter.logNonFatal(context, "FocusSessionService.start failed", t)
             }
-            ContextCompat.startForegroundService(context, intent)
         }
 
         fun stop(context: Context) {
-            context.stopService(Intent(context, FocusSessionService::class.java))
+            runCatching {
+                context.stopService(Intent(context, FocusSessionService::class.java))
+            }
         }
     }
 }

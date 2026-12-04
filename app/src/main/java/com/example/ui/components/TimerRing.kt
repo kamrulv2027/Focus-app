@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material.icons.outlined.TrackChanges
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.FocusMint
 import com.example.ui.theme.FocusMintBright
+import com.example.ui.theme.FocusWarningFlame
 import com.example.ui.theme.LocalFocusGlassColors
 import kotlin.math.PI
 import kotlin.math.cos
@@ -45,7 +47,9 @@ fun TimerRing(
     focusTimeLabel: String,
     targetDurationLabel: String,
     modifier: Modifier = Modifier,
-    ringSize: Dp = 264.dp
+    isPaused: Boolean = false,
+    breakTimeLabel: String? = null,
+    ringSize: Dp = 256.dp
 ) {
     val glass = LocalFocusGlassColors.current
     val animatedProgress by animateFloatAsState(
@@ -53,6 +57,9 @@ fun TimerRing(
         animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
         label = "timerRingProgress"
     )
+
+    val ringPrimary = if (isPaused) FocusWarningFlame.copy(alpha = 0.72f) else FocusMint
+    val ringSecondary = if (isPaused) glass.textMuted.copy(alpha = 0.65f) else FocusMintBright
 
     Box(
         modifier = modifier.size(ringSize),
@@ -67,11 +74,11 @@ fun TimerRing(
             val center = Offset(size.width / 2f, size.height / 2f)
             val radius = arcDiameter / 2f
 
-            // Soft outer mint glow halo
+            // Soft outer halo (mint when running, muted amber when on break)
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        FocusMint.copy(alpha = if (glass.isDark) 0.18f else 0.14f),
+                        ringPrimary.copy(alpha = if (glass.isDark) 0.16f else 0.12f),
                         Color.Transparent
                     ),
                     center = center,
@@ -92,16 +99,12 @@ fun TimerRing(
                 style = Stroke(width = strokePx, cap = StrokeCap.Round)
             )
 
-            // Active glowing progress arc
+            // Active progress arc
             val sweep = 360f * animatedProgress
             if (sweep > 0.5f) {
                 drawArc(
                     brush = Brush.sweepGradient(
-                        colors = listOf(
-                            FocusMintBright,
-                            FocusMint,
-                            FocusMintBright
-                        ),
+                        colors = listOf(ringSecondary, ringPrimary, ringSecondary),
                         center = center
                     ),
                     startAngle = -90f,
@@ -112,19 +115,18 @@ fun TimerRing(
                     style = Stroke(width = strokePx, cap = StrokeCap.Round)
                 )
 
-                // Glowing thumb dot at arc end
                 val angleRad = ((-90f + sweep) * PI / 180.0)
                 val thumbCenter = Offset(
                     x = center.x + (radius * cos(angleRad)).toFloat(),
                     y = center.y + (radius * sin(angleRad)).toFloat()
                 )
                 drawCircle(
-                    color = FocusMint.copy(alpha = 0.35f),
+                    color = ringPrimary.copy(alpha = 0.35f),
                     radius = 15.dp.toPx(),
                     center = thumbCenter
                 )
                 drawCircle(
-                    color = FocusMintBright,
+                    color = ringSecondary,
                     radius = 9.dp.toPx(),
                     center = thumbCenter
                 )
@@ -143,7 +145,7 @@ fun TimerRing(
             Text(
                 text = focusTimeLabel,
                 style = MaterialTheme.typography.bodyMedium,
-                color = glass.textMuted
+                color = if (isPaused) FocusWarningFlame else glass.textMuted
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
@@ -152,14 +154,14 @@ fun TimerRing(
                     fontFeatureSettings = "tnum",
                     fontWeight = FontWeight.Bold
                 ),
-                color = glass.textPrimary
+                color = if (isPaused) glass.textPrimary.copy(alpha = 0.78f) else glass.textPrimary
             )
             Spacer(modifier = Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = Icons.Outlined.TrackChanges,
+                    imageVector = if (isPaused) Icons.Outlined.PauseCircle else Icons.Outlined.TrackChanges,
                     contentDescription = null,
-                    tint = FocusMint,
+                    tint = ringPrimary,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -167,6 +169,17 @@ fun TimerRing(
                     text = targetDurationLabel,
                     style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
                     color = glass.textPrimary
+                )
+            }
+            if (breakTimeLabel != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = breakTimeLabel,
+                    style = MaterialTheme.typography.labelMedium.copy(
+                        fontFeatureSettings = "tnum",
+                        fontWeight = FontWeight.Medium
+                    ),
+                    color = FocusWarningFlame
                 )
             }
         }

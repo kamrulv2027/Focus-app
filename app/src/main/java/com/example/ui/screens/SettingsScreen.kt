@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,10 +22,9 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +35,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,19 +44,24 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
-import com.example.data.local.ALL_MONITORABLE_APPS
 import com.example.data.local.UserPreferencesState
 import com.example.ui.components.FocusTopBar
 import com.example.ui.components.GlassCard
 import com.example.ui.theme.FocusMint
 import com.example.ui.theme.FocusOnMint
+import com.example.ui.theme.FocusWarningFlame
 import com.example.ui.theme.LocalFocusGlassColors
 import com.example.ui.theme.ThemeMode
+import com.example.util.PermissionHelper
 
 @Composable
 fun SettingsScreen(
@@ -66,14 +70,28 @@ fun SettingsScreen(
     onThemeModeSelected: (ThemeMode) -> Unit,
     onStrictModeChanged: (Boolean) -> Unit,
     onAiSourceSelected: (String) -> Unit,
-    onToggleMonitoredApp: (String) -> Unit,
+    onOpenMonitoredApps: () -> Unit,
+    onOpenPermissions: () -> Unit,
     bottomContentPadding: PaddingValues = PaddingValues(bottom = 96.dp)
 ) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val glass = LocalFocusGlassColors.current
+
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
     var showAiSourceDialog by remember { mutableStateOf(false) }
-    var showMonitoredAppsDialog by remember { mutableStateOf(false) }
+    var permissionSnapshot by remember { mutableStateOf(PermissionHelper.getStatusSnapshot(context)) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                permissionSnapshot = PermissionHelper.getStatusSnapshot(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val languageDisplay = if (preferences.languageCode == "bn") {
         stringResource(R.string.language_bengali)
@@ -81,13 +99,12 @@ fun SettingsScreen(
         stringResource(R.string.language_english)
     }
 
-    val monitoredSummary = remember(preferences.monitoredApps) {
-        val list = preferences.monitoredApps.toList()
-        when {
-            list.isEmpty() -> "0"
-            list.size <= 2 -> list.joinToString(", ")
-            else -> "${list[0]}, ${list[1]}..."
-        }
+    val monitoredSummary = stringResource(R.string.apps_selected_summary, preferences.monitoredPackages.size)
+
+    val permissionsSummary = if (permissionSnapshot.allGranted) {
+        stringResource(R.string.permissions_summary_all)
+    } else {
+        stringResource(R.string.permissions_summary_count, permissionSnapshot.grantedCount, 4)
     }
 
     val aiSourceDisplay = when (preferences.aiSource) {
@@ -145,13 +162,23 @@ fun SettingsScreen(
                         icon = Icons.Outlined.GridView,
                         title = stringResource(R.string.monitored_apps_label),
                         valueText = monitoredSummary,
-                        onClick = { showMonitoredAppsDialog = true },
+                        onClick = onOpenMonitoredApps,
                         modifier = Modifier.testTag("settings_monitored_apps_row")
                     )
 
                     SettingsDivider()
 
-                    // Strict Mode Switch Row
+                    SettingsChevronRow(
+                        icon = Icons.Outlined.Security,
+                        title = stringResource(R.string.permissions_title),
+                        valueText = permissionsSummary,
+                        valueColor = if (permissionSnapshot.allRequiredGranted) FocusMint else FocusWarningFlame,
+                        onClick = onOpenPermissions,
+                        modifier = Modifier.testTag("settings_permissions_row")
+                    )
+
+                    SettingsDivider()
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -270,61 +297,6 @@ fun SettingsScreen(
             onDismiss = { showAiSourceDialog = false }
         )
     }
-
-    if (showMonitoredAppsDialog) {
-        AlertDialog(
-            onDismissRequest = { showMonitoredAppsDialog = false },
-            containerColor = if (glass.isDark) Color(0xFF0E211F) else Color(0xFFF3FAF8),
-            title = {
-                Column {
-                    Text(
-                        text = stringResource(R.string.monitored_apps_title),
-                        color = glass.textPrimary
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.monitored_apps_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = glass.textMuted
-                    )
-                }
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    ALL_MONITORABLE_APPS.forEach { appName ->
-                        val checked = preferences.monitoredApps.contains(appName)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onToggleMonitoredApp(appName) }
-                                .padding(vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
-                                checked = checked,
-                                onCheckedChange = { onToggleMonitoredApp(appName) },
-                                colors = CheckboxDefaults.colors(
-                                    checkedColor = FocusMint,
-                                    checkmarkColor = FocusOnMint
-                                )
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = appName,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = glass.textPrimary
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showMonitoredAppsDialog = false }) {
-                    Text(stringResource(R.string.done_button), color = FocusMint)
-                }
-            }
-        )
-    }
 }
 
 @Composable
@@ -333,7 +305,8 @@ private fun SettingsChevronRow(
     title: String,
     valueText: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    valueColor: Color? = null
 ) {
     val glass = LocalFocusGlassColors.current
     Row(
@@ -359,7 +332,7 @@ private fun SettingsChevronRow(
         Text(
             text = valueText,
             style = MaterialTheme.typography.bodyMedium,
-            color = glass.textMuted
+            color = valueColor ?: glass.textMuted
         )
         Spacer(modifier = Modifier.width(6.dp))
         Icon(

@@ -9,6 +9,7 @@ object NavRoutes {
     const val SESSION_SUMMARY = "session_summary"
     const val REPORT = "report"
     const val SETTINGS = "settings"
+    const val APP_PICKER = "app_picker"
 
     val bottomBarRoutes = setOf(HOME, REPORT, SETTINGS)
 

@@ -29,12 +29,15 @@ import com.example.ui.components.FocusPrimaryButton
 import com.example.ui.components.GlassCard
 import com.example.ui.components.LiquidGlassBackground
 import com.example.ui.components.YouTubeInterceptArtwork
+import com.example.ui.theme.FocusWarningFlame
 import com.example.ui.theme.LocalFocusGlassColors
 
 @Composable
 fun BlockScreen(
     quoteResIds: List<Int>,
-    onBackToStudy: () -> Unit
+    onBackToStudy: () -> Unit,
+    isPausedBreak: Boolean = false,
+    blockedAppLabel: String? = null
 ) {
     val glass = LocalFocusGlassColors.current
     val chosenQuoteRes = remember(quoteResIds) {
@@ -61,7 +64,23 @@ fun BlockScreen(
             ) {
                 YouTubeInterceptArtwork(showLock = true)
 
-                Spacer(modifier = Modifier.height(16.dp))
+                if (!blockedAppLabel.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    GlassCard(
+                        cornerRadius = 50.dp,
+                        tintColor = if (isPausedBreak) FocusWarningFlame.copy(alpha = 0.16f) else glass.glassFill,
+                        borderColor = if (isPausedBreak) FocusWarningFlame.copy(alpha = 0.45f) else null
+                    ) {
+                        Text(
+                            text = stringResource(R.string.blocked_app_title, blockedAppLabel),
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = if (isPausedBreak) FocusWarningFlame else glass.textMuted,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
 
                 Text(
                     text = stringResource(R.string.thats_enough),
@@ -76,9 +95,11 @@ fun BlockScreen(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = stringResource(R.string.block_subtitle),
+                    text = stringResource(
+                        if (isPausedBreak) R.string.pause_block_subtitle else R.string.block_subtitle
+                    ),
                     style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 23.sp),
-                    color = glass.textMuted,
+                    color = if (isPausedBreak) FocusWarningFlame else glass.textMuted,
                     textAlign = TextAlign.Center
                 )
 

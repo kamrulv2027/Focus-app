@@ -147,4 +147,82 @@
     <string name="monitored_apps_title">Monitored Apps</string>
     <string name="monitored_apps_subtitle">Choose apps to intercept during focus sessions</string>
     <string name="save_action">Save</string>
+
+    <!-- Accessibility & Foreground Service -->
+    <string name="accessibility_service_description">Detects when a monitored distracting app is opened during an active Focus study session so Focus can block or intercept it.</string>
+    <string name="notif_channel_session_name">Focus Session Timer</string>
+    <string name="notif_channel_session_desc">Shows your live study countdown and pause/end controls</string>
+    <string name="notif_channel_alert_name">Focus Guard Alerts</string>
+    <string name="notif_channel_alert_desc">Alerts you if app-blocking protection is disabled mid-session</string>
+    <string name="notif_focusing_title">Focusing on %1$s</string>
+    <string name="notif_paused_title">On break • %1$s</string>
+    <string name="notif_running_text">Running • %1$s left</string>
+    <string name="notif_paused_text">Paused (apps stay blocked) • %1$s left</string>
+    <string name="notif_action_pause">Pause</string>
+    <string name="notif_action_resume">Resume</string>
+    <string name="notif_action_end">End</string>
+    <string name="notif_session_complete_title">Focus Session Complete!</string>
+    <string name="notif_session_complete_body">You completed %1$d min on %2$s. Apps are now unblocked.</string>
+    <string name="notif_guard_disabled_title">Focus Protection Disabled</string>
+    <string name="notif_guard_disabled_body">Accessibility or overlay permission was turned off. Tap to re-enable blocking.</string>
+
+    <!-- Permissions Flow Dialogs -->
+    <string name="permissions_title">Permissions</string>
+    <string name="permissions_dialog_title">Enable Focus Protection</string>
+    <string name="permissions_dialog_subtitle">Grant these permissions step by step so Focus can guard your study sessions reliably.</string>
+    <string name="perm_status_granted">Granted</string>
+    <string name="perm_status_missing">Missing</string>
+    <string name="perm_badge_required">Required</string>
+    <string name="perm_badge_recommended">Recommended</string>
+    <string name="perm_step_overlay_title">Display over other apps</string>
+    <string name="perm_step_overlay_desc">Lets Focus show the Intercept or Block screen immediately over distracting apps.</string>
+    <string name="perm_step_accessibility_title">Accessibility Service</string>
+    <string name="perm_step_accessibility_desc">Detects when a monitored app opens during your focus or break period.</string>
+    <string name="perm_step_notifications_title">Notifications</string>
+    <string name="perm_step_notifications_desc">Keeps your live countdown visible and warns you if protection stops.</string>
+    <string name="perm_step_battery_title">Ignore battery optimisation</string>
+    <string name="perm_step_battery_desc">Prevents Android from pausing your focus timer or guard in the background.</string>
+    <string name="perm_grant_button">Grant</string>
+    <string name="perm_open_settings_button">Open System Settings</string>
+    <string name="perm_continue_button">Continue</string>
+    <string name="perm_skip_for_now">Not now</string>
+    <string name="perm_notifications_denied_twice">Notification permission was denied twice. Please enable Notifications in System Settings so the live timer can stay visible.</string>
+    <string name="accessibility_disclosure_title">Accessibility Disclosure</string>
+    <string name="accessibility_disclosure_body">Focus only detects which app is open. It never reads your screen, messages or passwords.</string>
+    <string name="accessibility_disclosure_agree">Agree</string>
+    <string name="accessibility_disclosure_not_now">Not now</string>
+    <string name="restricted_settings_title">Switch greyed out on Android 13+?</string>
+    <string name="restricted_settings_body">If the Accessibility toggle is restricted for a sideloaded APK, tap Open App Info, open the top-right three-dot menu, and tap “Allow restricted settings”.</string>
+    <string name="open_app_info">Open App Info</string>
+    <string name="safety_net_title">Protection Turned Off</string>
+    <string name="safety_net_body">Accessibility or overlay permission was turned off while your session is active. Your monitored apps are not protected until you re-enable it.</string>
+    <string name="safety_net_reenable">Re-enable Now</string>
+    <string name="permissions_summary_all">All granted</string>
+    <string name="permissions_summary_count">%1$d/%2$d granted</string>
+    <string name="permissions_required_banner">Required permissions must be enabled before starting a focus session.</string>
+
+    <!-- App Picker -->
+    <string name="app_picker_search_hint">Search installed apps…</string>
+    <string name="app_picker_select_all">Select all</string>
+    <string name="app_picker_clear_all">Clear all</string>
+    <string name="app_picker_selected_count">%1$d selected</string>
+    <string name="app_picker_empty">No matching apps found.</string>
+    <string name="apps_selected_summary">%1$d apps selected</string>
+    <string name="back_desc">Back</string>
+
+    <!-- Pause / Break & Strict End -->
+    <string name="pause_button">Pause</string>
+    <string name="resume_button">Resume</string>
+    <string name="on_break_label">On break</string>
+    <string name="break_time_format">Break time: %1$s</string>
+    <string name="break_time_label">Break Time</string>
+    <string name="pause_block_subtitle">You are on a break. Apps stay blocked until your session ends.</string>
+    <string name="end_confirm_title">End Session Early?</string>
+    <string name="end_confirm_body">You focused for %1$s. Unused time will not be refunded and only real focus minutes will be saved.</string>
+    <string name="end_confirm_strict_hint">Strict Mode is ON. Press and hold for 5 seconds to end early.</string>
+    <string name="hold_to_end_idle">Hold 5s to End</string>
+    <string name="hold_to_end_countdown">Keep holding… %1$ds</string>
+    <string name="keep_focusing">Keep Focusing</string>
+    <string name="confirm_end">End Session</string>
+    <string name="blocked_app_title">Blocked: %1$s</string>
 </resources>

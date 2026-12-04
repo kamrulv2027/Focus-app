@@ -32,7 +32,7 @@ class FocusRepository(
         sessionDao.insertSession(
             FocusSessionEntity(
                 subject = subject,
-                focusMinutes = focusMinutes.coerceAtLeast(1),
+                focusMinutes = focusMinutes.coerceAtLeast(0),
                 wastedMinutes = distractionCount * 2,
                 distractionCount = distractionCount,
                 dayIndex = todayDayIndex,
@@ -44,6 +44,12 @@ class FocusRepository(
 
     suspend fun setOnboardingCompleted(completed: Boolean) =
         preferencesDataStore.setOnboardingCompleted(completed)
+
+    suspend fun setPermissionOnboardingSeen(seen: Boolean) =
+        preferencesDataStore.setPermissionOnboardingSeen(seen)
+
+    suspend fun incrementNotificationDenialCount() =
+        preferencesDataStore.incrementNotificationDenialCount()
 
     suspend fun setLanguageCode(code: String) =
         preferencesDataStore.setLanguageCode(code)
@@ -57,8 +63,11 @@ class FocusRepository(
     suspend fun setAiSource(source: String) =
         preferencesDataStore.setAiSource(source)
 
-    suspend fun toggleMonitoredApp(appName: String) =
-        preferencesDataStore.toggleMonitoredApp(appName)
+    suspend fun toggleMonitoredPackage(packageName: String) =
+        preferencesDataStore.toggleMonitoredPackage(packageName)
+
+    suspend fun setMonitoredPackages(packages: Set<String>) =
+        preferencesDataStore.setMonitoredPackages(packages)
 
     suspend fun addSubject(subject: String) =
         preferencesDataStore.addSubject(subject)

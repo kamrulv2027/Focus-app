@@ -147,4 +147,82 @@
     <string name="monitored_apps_title">পর্যবেক্ষণকৃত অ্যাপসমূহ</string>
     <string name="monitored_apps_subtitle">ফোকাস সেশনে যে অ্যাপগুলো ইন্টারসেপ্ট হবে তা বেছে নিন</string>
     <string name="save_action">সংরক্ষণ</string>
+
+    <!-- Accessibility & Foreground Service -->
+    <string name="accessibility_service_description">ফোকাস সেশন চলাকালীন কোনো পর্যবেক্ষণকৃত অ্যাপ খোলা হলে তা শনাক্ত করে ব্লক বা ইন্টারসেপ্ট করতে সাহায্য করে।</string>
+    <string name="notif_channel_session_name">ফোকাস সেশন টাইমার</string>
+    <string name="notif_channel_session_desc">চলমান পড়ার টাইমার এবং বিরতি/শেষ বাটন দেখায়</string>
+    <string name="notif_channel_alert_name">ফোকাস সুরক্ষা সতর্কতা</string>
+    <string name="notif_channel_alert_desc">সেশন চলাকালীন সুরক্ষা বন্ধ হয়ে গেলে সতর্ক করে</string>
+    <string name="notif_focusing_title">%1$s-এ ফোকাস করছেন</string>
+    <string name="notif_paused_title">বিরতিতে আছেন • %1$s</string>
+    <string name="notif_running_text">চলমান • %1$s বাকি</string>
+    <string name="notif_paused_text">বিরতি (অ্যাপ ব্লক থাকবে) • %1$s বাকি</string>
+    <string name="notif_action_pause">বিরতি</string>
+    <string name="notif_action_resume">চালু করুন</string>
+    <string name="notif_action_end">শেষ</string>
+    <string name="notif_session_complete_title">ফোকাস সেশন সম্পন্ন!</string>
+    <string name="notif_session_complete_body">আপনি %2$s-এ %1$d মিনিট পড়েছেন। অ্যাপগুলো এখন আনব্লক হয়েছে।</string>
+    <string name="notif_guard_disabled_title">ফোকাস সুরক্ষা বন্ধ হয়েছে</string>
+    <string name="notif_guard_disabled_body">অ্যাক্সেসিবিলিটি বা ওভারলে অনুমতি বন্ধ করা হয়েছে। পুনরায় চালু করতে ট্যাপ করুন।</string>
+
+    <!-- Permissions Flow Dialogs -->
+    <string name="permissions_title">অনুমতিসমূহ</string>
+    <string name="permissions_dialog_title">ফোকাস সুরক্ষা চালু করুন</string>
+    <string name="permissions_dialog_subtitle">সঠিকভাবে অ্যাপ ব্লক ও সেশন চালু রাখতে ধাপে ধাপে এই অনুমতিগুলো দিন।</string>
+    <string name="perm_status_granted">অনুমোদিত</string>
+    <string name="perm_status_missing">অনুপস্থিত</string>
+    <string name="perm_badge_required">আবশ্যক</string>
+    <string name="perm_badge_recommended">প্রস্তাবিত</string>
+    <string name="perm_step_overlay_title">অন্যান্য অ্যাপের উপর প্রদর্শন</string>
+    <string name="perm_step_overlay_desc">বিক্ষিপ্তকারী অ্যাপের উপরে তাৎক্ষণিক ইন্টারসেপ্ট বা ব্লক স্ক্রিন দেখাতে সাহায্য করে।</string>
+    <string name="perm_step_accessibility_title">অ্যাক্সেসিবিলিটি সার্ভিস</string>
+    <string name="perm_step_accessibility_desc">ফোকাস বা বিরতির সময় কোনো পর্যবেক্ষণকৃত অ্যাপ খোলা হয়েছে কি না তা শনাক্ত করে।</string>
+    <string name="perm_step_notifications_title">নোটিফিকেশন</string>
+    <string name="perm_step_notifications_desc">চলমান টাইমার দেখায় এবং সুরক্ষা বন্ধ হলে আপনাকে সতর্ক করে।</string>
+    <string name="perm_step_battery_title">ব্যাটারি অপটিমাইজেশন উপেক্ষা করুন</string>
+    <string name="perm_step_battery_desc">ব্যাকগ্রাউন্ডে ফোকাস টাইমার বা গার্ড বন্ধ হওয়া থেকে সুরক্ষা দেয়।</string>
+    <string name="perm_grant_button">অনুমতি দিন</string>
+    <string name="perm_open_settings_button">সিস্টেম সেটিংস খুলুন</string>
+    <string name="perm_continue_button">এগিয়ে যান</string>
+    <string name="perm_skip_for_now">এখন নয়</string>
+    <string name="perm_notifications_denied_twice">নোটিফিকেশন অনুমতি দুইবার বাতিল হয়েছে। লাইভ টাইমার দেখাতে সিস্টেম সেটিংস থেকে এটি চালু করুন।</string>
+    <string name="accessibility_disclosure_title">অ্যাক্সেসিবিলিটি তথ্য</string>
+    <string name="accessibility_disclosure_body">ফোকাস শুধুমাত্র কোন অ্যাপ খোলা হয়েছে তা শনাক্ত করে। এটি কখনো আপনার স্ক্রিন, বার্তা বা পাসওয়ার্ড পড়ে না।</string>
+    <string name="accessibility_disclosure_agree">সম্মত</string>
+    <string name="accessibility_disclosure_not_now">এখন নয়</string>
+    <string name="restricted_settings_title">Android 13+-এ সুইচ বন্ধ দেখায়?</string>
+    <string name="restricted_settings_body">সাইডলোড করা APK-তে সুইচ বন্ধ থাকলে Open App Info চাপুন, উপরের ডানদিকে তিন-ডট মেনু থেকে “Allow restricted settings” চালু করুন।</string>
+    <string name="open_app_info">App Info খুলুন</string>
+    <string name="safety_net_title">সুরক্ষা বন্ধ করা হয়েছে</string>
+    <string name="safety_net_body">সেশন চলাকালীন অ্যাক্সেসিবিলিটি বা ওভারলে অনুমতি বন্ধ করা হয়েছে। পুনরায় চালু না করা পর্যন্ত অ্যাপ ব্লক কাজ করবে না।</string>
+    <string name="safety_net_reenable">পুনরায় চালু করুন</string>
+    <string name="permissions_summary_all">সব অনুমোদিত</string>
+    <string name="permissions_summary_count">%1$d/%2$d অনুমোদিত</string>
+    <string name="permissions_required_banner">সেশন শুরু করার আগে আবশ্যক অনুমতিগুলো চালু করতে হবে।</string>
+
+    <!-- App Picker -->
+    <string name="app_picker_search_hint">ইনস্টল করা অ্যাপ খুঁজুন…</string>
+    <string name="app_picker_select_all">সব নির্বাচন</string>
+    <string name="app_picker_clear_all">সব মুছুন</string>
+    <string name="app_picker_selected_count">%1$dটি নির্বাচিত</string>
+    <string name="app_picker_empty">কোনো মিল পাওয়া যায়নি।</string>
+    <string name="apps_selected_summary">%1$dটি অ্যাপ নির্বাচিত</string>
+    <string name="back_desc">পেছনে</string>
+
+    <!-- Pause / Break & Strict End -->
+    <string name="pause_button">বিরতি</string>
+    <string name="resume_button">চালু করুন</string>
+    <string name="on_break_label">বিরতিতে</string>
+    <string name="break_time_format">বিরতির সময়: %1$s</string>
+    <string name="break_time_label">বিরতির সময়</string>
+    <string name="pause_block_subtitle">আপনি এখন বিরতিতে আছেন। সেশন শেষ না হওয়া পর্যন্ত অ্যাপগুলো ব্লক থাকবে।</string>
+    <string name="end_confirm_title">সেশন আগেই শেষ করবেন?</string>
+    <string name="end_confirm_body">আপনি %1$s মনোযোগ দিয়েছেন। অবশিষ্ট সময় ফেরত পাওয়া যাবে না এবং শুধু প্রকৃত পড়ার মিনিট সংরক্ষিত হবে।</string>
+    <string name="end_confirm_strict_hint">স্ট্রিক্ট মোড চালু আছে। শেষ করতে ৫ সেকেন্ড চেপে ধরে রাখুন।</string>
+    <string name="hold_to_end_idle">শেষ করতে ৫ সে. চেপে ধরুন</string>
+    <string name="hold_to_end_countdown">চেপে ধরে রাখুন… %1$d সে.</string>
+    <string name="keep_focusing">পড়া চালিয়ে যান</string>
+    <string name="confirm_end">সেশন শেষ করুন</string>
+    <string name="blocked_app_title">ব্লক করা হয়েছে: %1$s</string>
 </resources>

@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.FreeBreakfast
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.RemoveCircle
@@ -52,9 +53,11 @@ import com.example.ui.theme.FocusDanger
 import com.example.ui.theme.FocusMint
 import com.example.ui.theme.FocusMintBright
 import com.example.ui.theme.FocusOnMint
+import com.example.ui.theme.FocusWarningFlame
 import com.example.ui.theme.LocalFocusGlassColors
 import com.example.ui.viewmodel.SessionSummaryUiState
 import com.example.util.formatHoursMinutes
+import com.example.util.formatTimerMmSs
 
 @Composable
 fun SessionSummaryScreen(
@@ -101,7 +104,6 @@ fun SessionSummaryScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                // Glowing Checkmark Badge
                 Box(
                     modifier = Modifier
                         .size(58.dp)
@@ -145,7 +147,6 @@ fun SessionSummaryScreen(
 
                 Spacer(modifier = Modifier.height(22.dp))
 
-                // Focus Time + Distraction Dual Cards
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -235,9 +236,47 @@ fun SessionSummaryScreen(
                     }
                 }
 
+                if (summary.breakSeconds > 0) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    GlassCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = 18.dp
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Outlined.FreeBreakfast,
+                                    contentDescription = null,
+                                    tint = FocusWarningFlame,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = stringResource(R.string.break_time_label),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = glass.textMuted
+                                )
+                            }
+                            Text(
+                                text = formatTimerMmSs(summary.breakSeconds),
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontFeatureSettings = "tnum"
+                                ),
+                                color = FocusWarningFlame
+                            )
+                        }
+                    }
+                }
+
                 Spacer(modifier = Modifier.height(16.dp))
 
-                // AI Advice Card
                 GlassCard(
                     modifier = Modifier.fillMaxWidth(),
                     cornerRadius = 22.dp,

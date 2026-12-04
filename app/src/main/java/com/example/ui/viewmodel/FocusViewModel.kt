@@ -12,8 +12,10 @@ import com.example.data.mock.MockAiRepository
 import com.example.data.mock.SessionAdviceTemplate
 import com.example.data.mock.WeeklyInsight
 import com.example.data.repository.FocusRepository
+import com.example.data.session.CompletedSessionResult
+import com.example.data.session.SessionManager
+import com.example.service.FocusSessionService
 import com.example.ui.theme.ThemeMode
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -23,7 +25,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class TodayStatsUiState(
@@ -40,27 +41,34 @@ data class TodayStatsUiState(
 }
 
 data class ActiveSessionUiState(
+    val isActive: Boolean = false,
+    val isPaused: Boolean = false,
     val subject: String = "Physics",
     val totalSeconds: Int = 3600,
     val remainingSeconds: Int = 3600,
-    val isRunning: Boolean = false,
+    val breakSeconds: Int = 0,
     val isMusicEnabled: Boolean = false,
     val isDimmed: Boolean = false,
     val sessionDistractions: Int = 0
 ) {
     val progress: Float
         get() = if (totalSeconds <= 0) 0f else remainingSeconds.toFloat() / totalSeconds.toFloat()
+
+    val realFocusMinutesSoFar: Int
+        get() = ((totalSeconds - remainingSeconds).coerceAtLeast(0)) / 60
 }
 
 data class SessionSummaryUiState(
     val subject: String = "Physics",
     val focusedMinutes: Int = 60,
+    val breakSeconds: Int = 0,
     val distractionCount: Int = 3,
     val advice: SessionAdviceTemplate = SessionAdviceTemplate.Great("Physics", 3)
 )
 
 class FocusViewModel(application: Application) : AndroidViewModel(application) {
 
+    private val appContext = application.applicationContext
     private val database = FocusDatabase.getInstance(application)
     private val preferencesDataStore = UserPreferencesDataStore(application)
     private val repository = FocusRepository(
@@ -68,6 +76,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         preferencesDataStore = preferencesDataStore,
         aiRepository = MockAiRepository()
     )
+    val sessionManager: SessionManager = SessionManager.getInstance(application)
 
     val preferences: StateFlow<UserPreferencesState?> = repository.preferences
         .stateIn(
@@ -94,7 +103,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = TodayStatsUiState()
     )
 
-    private val _selectedWeekOffset = MutableStateFlow(0) // 0 = This Week, -1 = Last Week
+    private val _selectedWeekOffset = MutableStateFlow(0)
     val selectedWeekOffset: StateFlow<Int> = _selectedWeekOffset.asStateFlow()
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
@@ -106,21 +115,78 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
             initialValue = emptyList()
         )
 
-    private val _activeSession = MutableStateFlow(ActiveSessionUiState())
-    val activeSession: StateFlow<ActiveSessionUiState> = _activeSession.asStateFlow()
+    private val _clockTickMillis = MutableStateFlow(System.currentTimeMillis())
+
+    val activeSession: StateFlow<ActiveSessionUiState> = combine(
+        sessionManager.state,
+        _clockTickMillis
+    ) { persisted, now ->
+        ActiveSessionUiState(
+            isActive = persisted.isActive,
+            isPaused = persisted.isPaused,
+            subject = persisted.subject,
+            totalSeconds = persisted.totalDurationSeconds,
+            remainingSeconds = persisted.remainingSecondsAt(now),
+            breakSeconds = persisted.breakSecondsAt(now),
+            isMusicEnabled = persisted.isMusicEnabled,
+            isDimmed = persisted.isDimmed,
+            sessionDistractions = persisted.sessionDistractions
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = ActiveSessionUiState()
+    )
+
+    val permissionLostWarning: StateFlow<Boolean> = sessionManager.permissionLostWarning
 
     private val _sessionSummary = MutableStateFlow(SessionSummaryUiState())
     val sessionSummary: StateFlow<SessionSummaryUiState> = _sessionSummary.asStateFlow()
 
-    private val _sessionAutoFinished = MutableStateFlow(false)
-    val sessionAutoFinished: StateFlow<Boolean> = _sessionAutoFinished.asStateFlow()
-
-    private var timerJob: Job? = null
+    private val _navigateToSummaryEvent = MutableStateFlow(false)
+    val navigateToSummaryEvent: StateFlow<Boolean> = _navigateToSummaryEvent.asStateFlow()
 
     init {
-        // Ensure database callback runs promptly so initial seed is ready immediately
         viewModelScope.launch {
             repository.todaySessions.first()
+        }
+
+        // Sync DataStore monitored packages & strict mode into SessionManager for background AccessibilityService
+        viewModelScope.launch {
+            repository.preferences.collect { prefs ->
+                sessionManager.syncMonitoredPackages(prefs.monitoredPackages)
+                sessionManager.syncStrictMode(prefs.strictMode)
+            }
+        }
+
+        // Keep foreground service alive if app restarted during active session
+        if (sessionManager.state.value.isActive) {
+            FocusSessionService.start(appContext)
+        }
+
+        // Timestamp-driven UI ticker (screen-off accurate)
+        viewModelScope.launch {
+            while (true) {
+                _clockTickMillis.value = System.currentTimeMillis()
+                if (sessionManager.state.value.isActive) {
+                    val finished = sessionManager.checkAutoFinish()
+                    if (finished != null) {
+                        handleCompletedSession(finished, saveFromViewModel = false)
+                    }
+                }
+                delay(500L)
+            }
+        }
+
+        // React if FocusSessionService auto-finished the session
+        viewModelScope.launch {
+            sessionManager.lastCompletedSession.collect { completed ->
+                if (completed != null) {
+                    updateSummaryState(completed)
+                    _navigateToSummaryEvent.value = true
+                    sessionManager.consumeCompletedSession()
+                }
+            }
         }
     }
 
@@ -130,107 +196,91 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun startFocusSession(subject: String, durationMinutes: Int) {
-        timerJob?.cancel()
-        val safeMinutes = durationMinutes.coerceIn(1, 300)
-        val totalSecs = safeMinutes * 60
-        _sessionAutoFinished.value = false
-        _activeSession.value = ActiveSessionUiState(
-            subject = subject,
-            totalSeconds = totalSecs,
-            remainingSeconds = totalSecs,
-            isRunning = true,
-            isMusicEnabled = false,
-            isDimmed = false,
-            sessionDistractions = 0
-        )
-        startTicker()
+    fun markPermissionOnboardingSeen() {
+        viewModelScope.launch {
+            repository.setPermissionOnboardingSeen(true)
+        }
     }
 
-    private fun startTicker() {
-        timerJob?.cancel()
-        timerJob = viewModelScope.launch {
-            while (_activeSession.value.isRunning && _activeSession.value.remainingSeconds > 0) {
-                delay(1000L)
-                _activeSession.update { state ->
-                    val next = (state.remainingSeconds - 1).coerceAtLeast(0)
-                    state.copy(remainingSeconds = next)
-                }
-                if (_activeSession.value.remainingSeconds == 0) {
-                    finalizeCurrentSession(autoCompleted = true)
-                    break
-                }
-            }
+    fun incrementNotificationDenialCount() {
+        viewModelScope.launch {
+            repository.incrementNotificationDenialCount()
         }
+    }
+
+    fun startFocusSession(subject: String, durationMinutes: Int) {
+        sessionManager.startSession(subject, durationMinutes)
+        _clockTickMillis.value = System.currentTimeMillis()
+        FocusSessionService.start(appContext)
+    }
+
+    fun togglePauseSession() {
+        sessionManager.togglePause()
+        _clockTickMillis.value = System.currentTimeMillis()
+        FocusSessionService.start(appContext)
     }
 
     fun toggleMusic() {
-        _activeSession.update { it.copy(isMusicEnabled = !it.isMusicEnabled) }
+        sessionManager.toggleMusic()
     }
 
     fun toggleDim() {
-        _activeSession.update { it.copy(isDimmed = !it.isDimmed) }
+        sessionManager.toggleDim()
     }
 
     fun clearDim() {
-        _activeSession.update { it.copy(isDimmed = false) }
+        sessionManager.clearDim()
     }
 
-    fun endFocusSession() {
-        finalizeCurrentSession(autoCompleted = false)
-    }
-
-    fun consumeSessionAutoFinished() {
-        _sessionAutoFinished.value = false
-    }
-
-    private fun finalizeCurrentSession(autoCompleted: Boolean) {
-        timerJob?.cancel()
-        val state = _activeSession.value
-        _activeSession.update { it.copy(isRunning = false, isDimmed = false) }
-
-        val elapsedSeconds = (state.totalSeconds - state.remainingSeconds).coerceAtLeast(60)
-        val focusedMinutes = if (autoCompleted) {
-            (state.totalSeconds / 60).coerceAtLeast(1)
-        } else {
-            // In V1, Ending early still rewards at least 1 minute or full planned time if minimal elapsed
-            (elapsedSeconds / 60).coerceAtLeast(1)
+    fun endFocusSessionEarly() {
+        val result = sessionManager.endSessionEarly()
+        FocusSessionService.stop(appContext)
+        if (result != null) {
+            handleCompletedSession(result, saveFromViewModel = true)
         }
-        val distractions = state.sessionDistractions
-        val advice = repository.getSessionAdvice(state.subject, focusedMinutes, distractions)
+    }
 
+    private fun handleCompletedSession(
+        result: CompletedSessionResult,
+        saveFromViewModel: Boolean
+    ) {
+        updateSummaryState(result)
+        if (saveFromViewModel) {
+            viewModelScope.launch {
+                repository.saveCompletedSession(
+                    subject = result.subject,
+                    focusMinutes = result.focusedMinutes,
+                    distractionCount = result.distractionCount
+                )
+            }
+        }
+        sessionManager.consumeCompletedSession()
+    }
+
+    private fun updateSummaryState(result: CompletedSessionResult) {
+        val advice = repository.getSessionAdvice(
+            subject = result.subject,
+            focusMinutes = result.focusedMinutes,
+            distractions = result.distractionCount
+        )
         _sessionSummary.value = SessionSummaryUiState(
-            subject = state.subject,
-            focusedMinutes = focusedMinutes,
-            distractionCount = distractions,
+            subject = result.subject,
+            focusedMinutes = result.focusedMinutes,
+            breakSeconds = result.breakSeconds,
+            distractionCount = result.distractionCount,
             advice = advice
         )
-
-        if (autoCompleted) {
-            _sessionAutoFinished.value = true
-        }
     }
 
-    fun saveSummaryAndFinish() {
-        val summary = _sessionSummary.value
-        viewModelScope.launch {
-            repository.saveCompletedSession(
-                subject = summary.subject,
-                focusMinutes = summary.focusedMinutes,
-                distractionCount = summary.distractionCount
-            )
-        }
-    }
-
-    fun recordDistractionAttempt() {
-        _activeSession.update { it.copy(sessionDistractions = it.sessionDistractions + 1) }
+    fun consumeNavigateToSummaryEvent() {
+        _navigateToSummaryEvent.value = false
     }
 
     fun evaluateWatchIntent(query: String): InterceptEvaluation {
-        val subject = _activeSession.value.subject
+        val subject = sessionManager.state.value.subject
         val evaluation = repository.evaluateWatchIntent(subject, query)
         if (!evaluation.isStudyRelated) {
-            recordDistractionAttempt()
+            sessionManager.recordDistraction()
         }
         return evaluation
     }
@@ -263,6 +313,7 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setStrictMode(enabled: Boolean) {
+        sessionManager.syncStrictMode(enabled)
         viewModelScope.launch {
             repository.setStrictMode(enabled)
         }
@@ -274,14 +325,23 @@ class FocusViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun toggleMonitoredApp(appName: String) {
+    fun toggleMonitoredPackage(packageName: String) {
         viewModelScope.launch {
-            repository.toggleMonitoredApp(appName)
+            repository.toggleMonitoredPackage(packageName)
         }
     }
 
-    override fun onCleared() {
-        super.onCleared()
-        timerJob?.cancel()
+    fun selectAllMonitoredPackages(packages: Set<String>) {
+        sessionManager.syncMonitoredPackages(packages)
+        viewModelScope.launch {
+            repository.setMonitoredPackages(packages)
+        }
+    }
+
+    fun clearAllMonitoredPackages() {
+        sessionManager.syncMonitoredPackages(emptySet())
+        viewModelScope.launch {
+            repository.setMonitoredPackages(emptySet())
+        }
     }
 }

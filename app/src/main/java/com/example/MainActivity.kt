@@ -38,7 +38,10 @@ import com.example.data.local.UserPreferencesState
 import com.example.navigation.NavRoutes
 import com.example.ui.components.FloatingGlassBottomNavBar
 import com.example.ui.components.LiquidGlassBackground
+import com.example.ui.components.PermissionFlowDialog
+import com.example.ui.components.PermissionLostSafetyNetDialog
 import com.example.ui.screens.ActiveSessionScreen
+import com.example.ui.screens.AppPickerScreen
 import com.example.ui.screens.BlockScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.InterceptScreen
@@ -49,6 +52,7 @@ import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.StartSessionSheet
 import com.example.ui.theme.FocusTheme
 import com.example.ui.viewmodel.FocusViewModel
+import com.example.util.PermissionHelper
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -101,6 +105,7 @@ fun FocusAppRoot(
     viewModel: FocusViewModel,
     preferences: UserPreferencesState
 ) {
+    val context = LocalContext.current
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -108,19 +113,51 @@ fun FocusAppRoot(
     val todayStats by viewModel.todayStats.collectAsStateWithLifecycle()
     val activeSession by viewModel.activeSession.collectAsStateWithLifecycle()
     val sessionSummary by viewModel.sessionSummary.collectAsStateWithLifecycle()
-    val sessionAutoFinished by viewModel.sessionAutoFinished.collectAsStateWithLifecycle()
+    val navigateToSummary by viewModel.navigateToSummaryEvent.collectAsStateWithLifecycle()
+    val permissionLostWarning by viewModel.permissionLostWarning.collectAsStateWithLifecycle()
     val selectedWeekOffset by viewModel.selectedWeekOffset.collectAsStateWithLifecycle()
     val weeklySessions by viewModel.weeklySessions.collectAsStateWithLifecycle()
 
     var showStartSessionSheet by rememberSaveable { mutableStateOf(false) }
+    var showPermissionDialog by rememberSaveable { mutableStateOf(false) }
+    var requirePermissionsBeforeStart by rememberSaveable { mutableStateOf(false) }
+    var pendingSessionSubject by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingSessionMinutes by rememberSaveable { mutableStateOf(60) }
+    var dismissedSafetyDialogThisLoss by rememberSaveable { mutableStateOf(false) }
 
+    // Restore ActiveSession immediately if app was killed/closed while a session is running
     val startDestination = remember {
-        if (preferences.hasCompletedOnboarding) NavRoutes.HOME else NavRoutes.ONBOARDING
+        when {
+            viewModel.sessionManager.state.value.isActive -> NavRoutes.ACTIVE_SESSION
+            preferences.hasCompletedOnboarding -> NavRoutes.HOME
+            else -> NavRoutes.ONBOARDING
+        }
     }
 
-    LaunchedEffect(sessionAutoFinished) {
-        if (sessionAutoFinished) {
-            viewModel.consumeSessionAutoFinished()
+    // Show permission flow dialog after onboarding if not yet seen or required permissions missing
+    LaunchedEffect(preferences.hasCompletedOnboarding, preferences.hasSeenPermissionOnboarding) {
+        if (preferences.hasCompletedOnboarding &&
+            !preferences.hasSeenPermissionOnboarding &&
+            !activeSession.isActive
+        ) {
+            viewModel.markPermissionOnboardingSeen()
+            if (!PermissionHelper.getStatusSnapshot(context).allGranted) {
+                requirePermissionsBeforeStart = false
+                showPermissionDialog = true
+            }
+        }
+    }
+
+    // Reset safety net dismissal when protection is restored
+    LaunchedEffect(permissionLostWarning) {
+        if (!permissionLostWarning) {
+            dismissedSafetyDialogThisLoss = false
+        }
+    }
+
+    LaunchedEffect(navigateToSummary) {
+        if (navigateToSummary) {
+            viewModel.consumeNavigateToSummaryEvent()
             navController.navigate(NavRoutes.SESSION_SUMMARY) {
                 popUpTo(NavRoutes.HOME) { inclusive = false }
             }
@@ -145,6 +182,11 @@ fun FocusAppRoot(
                             navController.navigate(NavRoutes.HOME) {
                                 popUpTo(NavRoutes.ONBOARDING) { inclusive = true }
                             }
+                            if (!PermissionHelper.getStatusSnapshot(context).allGranted) {
+                                viewModel.markPermissionOnboardingSeen()
+                                requirePermissionsBeforeStart = false
+                                showPermissionDialog = true
+                            }
                         }
                     )
                 }
@@ -162,11 +204,13 @@ fun FocusAppRoot(
                 composable(NavRoutes.ACTIVE_SESSION) {
                     ActiveSessionScreen(
                         state = activeSession,
+                        strictMode = preferences.strictMode,
+                        onTogglePause = { viewModel.togglePauseSession() },
                         onToggleMusic = { viewModel.toggleMusic() },
                         onToggleDim = { viewModel.toggleDim() },
                         onClearDim = { viewModel.clearDim() },
-                        onEndSession = {
-                            viewModel.endFocusSession()
+                        onConfirmEndSession = {
+                            viewModel.endFocusSessionEarly()
                             navController.navigate(NavRoutes.SESSION_SUMMARY) {
                                 popUpTo(NavRoutes.HOME) { inclusive = false }
                             }
@@ -193,6 +237,7 @@ fun FocusAppRoot(
                 composable(NavRoutes.BLOCK) {
                     BlockScreen(
                         quoteResIds = viewModel.getBlockQuoteResIds(),
+                        isPausedBreak = activeSession.isActive && activeSession.isPaused,
                         onBackToStudy = { navController.popBackStack() }
                     )
                 }
@@ -201,7 +246,6 @@ fun FocusAppRoot(
                     SessionSummaryScreen(
                         summary = sessionSummary,
                         onDone = {
-                            viewModel.saveSummaryAndFinish()
                             navController.popBackStack(NavRoutes.HOME, inclusive = false)
                         }
                     )
@@ -224,13 +268,27 @@ fun FocusAppRoot(
                         onThemeModeSelected = { viewModel.setThemeMode(it) },
                         onStrictModeChanged = { viewModel.setStrictMode(it) },
                         onAiSourceSelected = { viewModel.setAiSource(it) },
-                        onToggleMonitoredApp = { viewModel.toggleMonitoredApp(it) },
+                        onOpenMonitoredApps = { navController.navigate(NavRoutes.APP_PICKER) },
+                        onOpenPermissions = {
+                            requirePermissionsBeforeStart = false
+                            showPermissionDialog = true
+                        },
                         bottomContentPadding = PaddingValues(bottom = 112.dp)
+                    )
+                }
+
+                composable(NavRoutes.APP_PICKER) {
+                    AppPickerScreen(
+                        selectedPackages = preferences.monitoredPackages,
+                        onTogglePackage = { viewModel.toggleMonitoredPackage(it) },
+                        onSelectAll = { viewModel.selectAllMonitoredPackages(it) },
+                        onClearAll = { viewModel.clearAllMonitoredPackages() },
+                        onBack = { navController.popBackStack() }
                     )
                 }
             }
 
-            // Floating Glass Bottom Navigation Bar (hidden on Active Session, Intercept, Block, Onboarding, Summary)
+            // Floating Glass Bottom Navigation Bar
             AnimatedVisibility(
                 visible = NavRoutes.shouldShowBottomBar(currentRoute),
                 enter = fadeIn(tween(220)) + slideInVertically(tween(220)) { it / 2 },
@@ -260,9 +318,51 @@ fun FocusAppRoot(
                     onDismiss = { showStartSessionSheet = false },
                     onStartSession = { subject, durationMinutes ->
                         showStartSessionSheet = false
-                        viewModel.startFocusSession(subject, durationMinutes)
-                        navController.navigate(NavRoutes.ACTIVE_SESSION)
+                        if (PermissionHelper.hasRequiredGuardPermissions(context)) {
+                            viewModel.startFocusSession(subject, durationMinutes)
+                            navController.navigate(NavRoutes.ACTIVE_SESSION)
+                        } else {
+                            // Required permissions missing: open permission dialog first
+                            pendingSessionSubject = subject
+                            pendingSessionMinutes = durationMinutes
+                            requirePermissionsBeforeStart = true
+                            showPermissionDialog = true
+                        }
                     }
+                )
+            }
+
+            if (showPermissionDialog) {
+                PermissionFlowDialog(
+                    notificationDenialCount = preferences.notificationDenialCount,
+                    onNotificationDenied = { viewModel.incrementNotificationDenialCount() },
+                    requireMandatoryBeforeStart = requirePermissionsBeforeStart,
+                    onDismiss = {
+                        showPermissionDialog = false
+                        pendingSessionSubject = null
+                        requirePermissionsBeforeStart = false
+                    },
+                    onAllRequiredGrantedAndContinue = if (pendingSessionSubject != null) {
+                        {
+                            val subj = pendingSessionSubject ?: "Physics"
+                            val mins = pendingSessionMinutes
+                            showPermissionDialog = false
+                            pendingSessionSubject = null
+                            requirePermissionsBeforeStart = false
+                            viewModel.startFocusSession(subj, mins)
+                            navController.navigate(NavRoutes.ACTIVE_SESSION)
+                        }
+                    } else null
+                )
+            }
+
+            if (permissionLostWarning && activeSession.isActive && !dismissedSafetyDialogThisLoss && !showPermissionDialog) {
+                PermissionLostSafetyNetDialog(
+                    onReEnableClick = {
+                        requirePermissionsBeforeStart = false
+                        showPermissionDialog = true
+                    },
+                    onDismiss = { dismissedSafetyDialogThisLoss = true }
                 )
             }
         }

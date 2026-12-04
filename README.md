@@ -154,6 +154,10 @@ V2 upgrades the initial V1 UI into a working end-to-end app blocker and study se
   - **Added:** `FocusApp` (`android:name=".FocusApp"` in `AndroidManifest.xml`), `CrashReporter` (`filesDir/last_crash.txt` writer/reader), `CrashReportActivity` (`android:process=":crash"`, `android:exported="false"`, plain Android Views only with Copy/Share/Close in EN & BN), `Settings > Last crash report` row (visible only when `last_crash.txt` exists), and `SessionManager.restore()` unit test.
   - **Changed:** Installed `Thread.setDefaultUncaughtExceptionHandler` on the first line of `FocusApp.onCreate`; wrapped `SessionManager.init`, repository setup, and preference collectors in `try/catch`; replaced direct singleton access in `FocusViewModel` with safe `application as? FocusApp` fallback; hardened `SessionManager.restore()`, `UserPreferencesDataStore` (`ReplaceFileCorruptionHandler` + `.catch`), `FocusDatabase` (`fallbackToDestructiveMigration`), `FocusSessionService` (`startForegroundCompat` before `stopSelf` for API 36), `PermissionFlowDialog` intent launches, and `MainActivity` initial Home permission prompt + exception logging.
   - **Removed:** None.
+- **2026-12-03 — Session 4 (Fix Localized Context Crash in PermissionFlowDialog & BackHandler):**
+  - **Cause:** Overriding `LocalContext` with `createConfigurationContext(...)` breaks Compose's `Activity` lookup from `LocalContext`, throwing `IllegalStateException: No ActivityResultRegistryOwner was provided via LocalActivityResultRegistryOwner` in `PermissionFlowDialog`'s `rememberLauncherForActivityResult`.
+  - **Changed:** Wrapped `MainActivity.setContent` and `GuardActivity.setContent` with `CompositionLocalProvider(LocalActivityResultRegistryOwner provides this, LocalOnBackPressedDispatcherOwner provides this)`; replaced `view.context as? Activity` in `Theme.kt` with a safe `tailrec fun Context.findActivity()` unwrap; reinforced `FLAG_ACTIVITY_NEW_TASK` inside `PermissionFlowDialog.launchIntentSafely` (files changed: `MainActivity.kt`, `GuardActivity.kt`, `Theme.kt`, `PermissionFlowDialog.kt`, `README.md`).
+  - **Removed:** None.
 
 ---
 

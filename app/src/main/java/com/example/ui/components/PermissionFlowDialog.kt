@@ -601,6 +601,7 @@ private fun firstMissingStep(snapshot: PermissionStatusSnapshot): Int {
 
 private fun launchIntentSafely(context: Context, intent: Intent) {
     try {
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(intent)
     } catch (t: Throwable) {
         CrashReporter.logNonFatal(context, "Failed opening permission settings intent: ${intent.action}", t)

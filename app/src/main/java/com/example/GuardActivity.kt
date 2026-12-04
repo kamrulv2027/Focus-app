@@ -6,6 +6,8 @@ import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.CompositionLocalProvider
@@ -46,94 +48,99 @@ class GuardActivity : ComponentActivity() {
         val prefsDataStore = UserPreferencesDataStore(this)
 
         setContent {
-            val prefs by prefsDataStore.preferencesFlow.collectAsStateWithLifecycle(
-                initialValue = UserPreferencesState()
-            )
-            val sessionState by sessionManager.state.collectAsStateWithLifecycle()
-
-            val baseContext = LocalContext.current
-            val baseConfig = LocalConfiguration.current
-            val localizedConfig = remember(prefs.languageCode, baseConfig) {
-                Configuration(baseConfig).apply {
-                    setLocale(Locale(prefs.languageCode))
-                }
-            }
-            val localizedContext = remember(prefs.languageCode, baseContext) {
-                baseContext.createConfigurationContext(localizedConfig)
-            }
-
-            // Close guard immediately if session ended; switch to BLOCK_PAUSED if paused mid-intercept
-            LaunchedEffect(sessionState.isActive, sessionState.isPaused) {
-                if (!sessionState.isActive) {
-                    finishGuardWithoutHome()
-                } else if (sessionState.isPaused) {
-                    blockModeState.value = BlockDecision.BLOCK_PAUSED
-                }
-            }
-
-            BackHandler {
-                goToLauncherAndFinish()
-            }
-
             CompositionLocalProvider(
-                LocalContext provides localizedContext,
-                LocalConfiguration provides localizedConfig
+                LocalActivityResultRegistryOwner provides this@GuardActivity,
+                LocalOnBackPressedDispatcherOwner provides this@GuardActivity
             ) {
-                FocusTheme(
-                    themeMode = prefs.themeMode,
-                    isBengali = prefs.languageCode == "bn"
-                ) {
-                    val activeMode = if (sessionState.isPaused) {
-                        BlockDecision.BLOCK_PAUSED
-                    } else {
-                        blockModeState.value
+                val prefs by prefsDataStore.preferencesFlow.collectAsStateWithLifecycle(
+                    initialValue = UserPreferencesState()
+                )
+                val sessionState by sessionManager.state.collectAsStateWithLifecycle()
+
+                val baseContext = LocalContext.current
+                val baseConfig = LocalConfiguration.current
+                val localizedConfig = remember(prefs.languageCode, baseConfig) {
+                    Configuration(baseConfig).apply {
+                        setLocale(Locale(prefs.languageCode))
                     }
+                }
+                val localizedContext = remember(prefs.languageCode, baseContext) {
+                    baseContext.createConfigurationContext(localizedConfig)
+                }
 
-                    when (activeMode) {
-                        BlockDecision.INTERCEPT -> {
-                            InterceptScreen(
-                                subject = sessionState.subject,
-                                onEvaluateStudyIntent = { query ->
-                                    val result = aiRepository.evaluateWatchIntent(sessionState.subject, query)
-                                    if (!result.isStudyRelated) {
-                                        sessionManager.recordDistraction()
-                                    }
-                                    result
-                                },
-                                onAllowedStudyReturn = {
-                                    // Grant 10-minute temporary study allowance (ignored if paused later)
-                                    val pkg = targetPackageState.value
-                                    if (pkg.isNotBlank()) {
-                                        sessionManager.grantTemporaryAllowance(pkg)
-                                    }
-                                    lastDismissedElapsedMs = SystemClock.elapsedRealtime()
-                                    finish()
-                                },
-                                onBlockedRedirect = {
-                                    blockModeState.value = BlockDecision.BLOCK_STRICT
-                                },
-                                onGoBack = {
-                                    goToLauncherAndFinish()
-                                }
-                            )
+                // Close guard immediately if session ended; switch to BLOCK_PAUSED if paused mid-intercept
+                LaunchedEffect(sessionState.isActive, sessionState.isPaused) {
+                    if (!sessionState.isActive) {
+                        finishGuardWithoutHome()
+                    } else if (sessionState.isPaused) {
+                        blockModeState.value = BlockDecision.BLOCK_PAUSED
+                    }
+                }
+
+                BackHandler {
+                    goToLauncherAndFinish()
+                }
+
+                CompositionLocalProvider(
+                    LocalContext provides localizedContext,
+                    LocalConfiguration provides localizedConfig
+                ) {
+                    FocusTheme(
+                        themeMode = prefs.themeMode,
+                        isBengali = prefs.languageCode == "bn"
+                    ) {
+                        val activeMode = if (sessionState.isPaused) {
+                            BlockDecision.BLOCK_PAUSED
+                        } else {
+                            blockModeState.value
                         }
 
-                        BlockDecision.BLOCK_PAUSED -> {
-                            BlockScreen(
-                                quoteResIds = aiRepository.getBlockQuoteResIds(),
-                                isPausedBreak = true,
-                                blockedAppLabel = appLabelState.value.takeIf { it.isNotBlank() },
-                                onBackToStudy = { goToLauncherAndFinish() }
-                            )
-                        }
+                        when (activeMode) {
+                            BlockDecision.INTERCEPT -> {
+                                InterceptScreen(
+                                    subject = sessionState.subject,
+                                    onEvaluateStudyIntent = { query ->
+                                        val result = aiRepository.evaluateWatchIntent(sessionState.subject, query)
+                                        if (!result.isStudyRelated) {
+                                            sessionManager.recordDistraction()
+                                        }
+                                        result
+                                    },
+                                    onAllowedStudyReturn = {
+                                        // Grant 10-minute temporary study allowance (ignored if paused later)
+                                        val pkg = targetPackageState.value
+                                        if (pkg.isNotBlank()) {
+                                            sessionManager.grantTemporaryAllowance(pkg)
+                                        }
+                                        lastDismissedElapsedMs = SystemClock.elapsedRealtime()
+                                        finish()
+                                    },
+                                    onBlockedRedirect = {
+                                        blockModeState.value = BlockDecision.BLOCK_STRICT
+                                    },
+                                    onGoBack = {
+                                        goToLauncherAndFinish()
+                                    }
+                                )
+                            }
 
-                        BlockDecision.BLOCK_STRICT, BlockDecision.NONE -> {
-                            BlockScreen(
-                                quoteResIds = aiRepository.getBlockQuoteResIds(),
-                                isPausedBreak = false,
-                                blockedAppLabel = appLabelState.value.takeIf { it.isNotBlank() },
-                                onBackToStudy = { goToLauncherAndFinish() }
-                            )
+                            BlockDecision.BLOCK_PAUSED -> {
+                                BlockScreen(
+                                    quoteResIds = aiRepository.getBlockQuoteResIds(),
+                                    isPausedBreak = true,
+                                    blockedAppLabel = appLabelState.value.takeIf { it.isNotBlank() },
+                                    onBackToStudy = { goToLauncherAndFinish() }
+                                )
+                            }
+
+                            BlockDecision.BLOCK_STRICT, BlockDecision.NONE -> {
+                                BlockScreen(
+                                    quoteResIds = aiRepository.getBlockQuoteResIds(),
+                                    isPausedBreak = false,
+                                    blockedAppLabel = appLabelState.value.takeIf { it.isNotBlank() },
+                                    onBackToStudy = { goToLauncherAndFinish() }
+                                )
+                            }
                         }
                     }
                 }

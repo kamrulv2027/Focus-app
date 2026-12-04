@@ -3,6 +3,8 @@ package com.example
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
@@ -61,39 +63,44 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val viewModel: FocusViewModel = viewModel()
-            val prefsOrNull by viewModel.preferences.collectAsStateWithLifecycle()
-            val prefs = prefsOrNull
+            CompositionLocalProvider(
+                LocalActivityResultRegistryOwner provides this@MainActivity,
+                LocalOnBackPressedDispatcherOwner provides this@MainActivity
+            ) {
+                val viewModel: FocusViewModel = viewModel()
+                val prefsOrNull by viewModel.preferences.collectAsStateWithLifecycle()
+                val prefs = prefsOrNull
 
-            if (prefs == null) {
-                FocusTheme {
-                    LiquidGlassBackground {}
-                }
-            } else {
-                val baseContext = LocalContext.current
-                val baseConfig = LocalConfiguration.current
-                val targetLocale = remember(prefs.languageCode) { Locale(prefs.languageCode) }
-                val localizedConfig = remember(prefs.languageCode, baseConfig) {
-                    Configuration(baseConfig).apply {
-                        setLocale(targetLocale)
+                if (prefs == null) {
+                    FocusTheme {
+                        LiquidGlassBackground {}
                     }
-                }
-                val localizedContext = remember(prefs.languageCode, baseContext) {
-                    baseContext.createConfigurationContext(localizedConfig)
-                }
+                } else {
+                    val baseContext = LocalContext.current
+                    val baseConfig = LocalConfiguration.current
+                    val targetLocale = remember(prefs.languageCode) { Locale(prefs.languageCode) }
+                    val localizedConfig = remember(prefs.languageCode, baseConfig) {
+                        Configuration(baseConfig).apply {
+                            setLocale(targetLocale)
+                        }
+                    }
+                    val localizedContext = remember(prefs.languageCode, baseContext) {
+                        baseContext.createConfigurationContext(localizedConfig)
+                    }
 
-                CompositionLocalProvider(
-                    LocalContext provides localizedContext,
-                    LocalConfiguration provides localizedConfig
-                ) {
-                    FocusTheme(
-                        themeMode = prefs.themeMode,
-                        isBengali = prefs.languageCode == "bn"
+                    CompositionLocalProvider(
+                        LocalContext provides localizedContext,
+                        LocalConfiguration provides localizedConfig
                     ) {
-                        FocusAppRoot(
-                            viewModel = viewModel,
-                            preferences = prefs
-                        )
+                        FocusTheme(
+                            themeMode = prefs.themeMode,
+                            isBengali = prefs.languageCode == "bn"
+                        ) {
+                            FocusAppRoot(
+                                viewModel = viewModel,
+                                preferences = prefs
+                            )
+                        }
                     }
                 }
             }
